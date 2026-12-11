@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. To check types, build for production, and preview the build locally, run:
+Open the local URL printed by Vite to see the login preview. Select **Continue to dashboard** to open the campaign dashboard at `/dashboard`. To check types, build for production, and preview the build locally, run:
 
 ```sh
 npm run typecheck

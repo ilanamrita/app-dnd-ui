@@ -1,4 +1,4 @@
-import { LayoutGrid } from 'lucide-react'
+import { LayoutGrid, LogIn } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import background from '../assets/images/background.jpg'
@@ -26,15 +26,19 @@ export function AppLayout() {
 
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="border-b border-gold/16 bg-night/70">
-        <div className="mx-auto flex h-17 max-w-[91rem] items-center justify-between gap-4 px-5 sm:px-10 lg:h-18">
+        <div className="mx-auto flex h-17 max-w-[91rem] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-10 lg:h-18">
           <Link className="flex items-center gap-3 text-ivory" to="/">
             <BrandMark />
             <span className="font-display text-xl leading-none font-bold sm:text-2xl">The DM’s Grimoire</span>
           </Link>
-          <nav aria-label="Main navigation">
-            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-3.5 py-2 text-xs font-medium sm:text-sm" to="/" end>
+          <nav className="flex shrink-0 items-center gap-1 sm:gap-2" aria-label="Main navigation">
+            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/dashboard" end>
               <LayoutGrid size={15} strokeWidth={1.65} aria-hidden="true" />
               Dashboard
+            </NavLink>
+            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/" end>
+              <LogIn className="hidden sm:block" size={15} strokeWidth={1.65} aria-hidden="true" />
+              Log in
             </NavLink>
           </nav>
         </div>
