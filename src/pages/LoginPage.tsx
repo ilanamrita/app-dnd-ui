@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { SectionDivider } from '../components/SectionDivider'
 
 const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-black/30 px-3.5 py-3 text-ivory placeholder:text-muted/75'
@@ -11,6 +11,7 @@ export function LoginPage() {
 
   const [submitting, setSubmitting] = useState(false)
   const navigate = useNavigate()
+  const { state } = useLocation()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -48,6 +49,9 @@ export function LoginPage() {
           <p className="mt-3 text-sm text-muted">Sign in to The DM’s Grimoire.</p>
         </div>
 
+        {state?.registered === true && (
+          <p className="mt-4 text-center text-sm text-gold-light" role="status">Account created. You can log in now.</p>
+        )}
         <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
           <div>
             <label className="text-sm font-medium" htmlFor="login-email">Email address</label>
@@ -69,6 +73,9 @@ export function LoginPage() {
           </button>
         </form>
         <p className="mt-2 text-center text-sm text-gold-light empty:mt-0" role="status">{message}</p>
+        <Link className="back-link mt-4 flex min-h-11 w-full items-center justify-center rounded-md px-4 py-2.5 text-sm font-medium" to="/register">
+          Register
+        </Link>
       </section>
     </div>
   )

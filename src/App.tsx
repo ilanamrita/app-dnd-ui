@@ -4,6 +4,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { SessionGate } from './layouts/SessionGate'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
+import { RegisterPage } from './pages/RegisterPage'
 import { SectionPage } from './pages/SectionPage'
 
 export function App() {
@@ -12,6 +13,7 @@ export function App() {
       <Route element={<AppLayout />}>
         <Route index element={<LoginPage />} />
         <Route path="login" element={<Navigate to="/" replace />} />
+        <Route path="register" element={<RegisterPage />} />
         <Route element={<SessionGate />}>
           <Route path="dashboard" element={<HomePage />} />
           {dashboardCards.map(({ route, title, image, icon }) => (

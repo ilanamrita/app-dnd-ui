@@ -2,6 +2,9 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 
 const derive = promisify(scrypt)
+const scryptOptions = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }
+const emailCollation = { locale: 'en', strength: 2 }
+const accountTypes = new Set(['player', 'dm'])
 const hashPattern = /^scrypt:([a-f0-9]{32}):([a-f0-9]{128})$/i
 const sessionLifetime = 8 * 60 * 60
 const cookieName = 'grimoire_session'
@@ -12,6 +15,7 @@ export function createAuth(accounts) {
   const dummySalt = randomBytes(16)
   const dummyHash = randomBytes(64)
   let pending = 0
+  let emailIndex
 
   function sessionId(request) {
     return request.headers.cookie?.match(/(?:^|;\s*)grimoire_session=([a-f0-9]{64})(?:;|$)/)?.[1]
@@ -37,7 +41,8 @@ export function createAuth(accounts) {
       return send(response, 200, { authenticated: false })
     }
 
-    if (method !== 'POST' || url !== '/api/login') {
+    const registering = url === '/api/register'
+    if (method !== 'POST' || (!registering && url !== '/api/login')) {
       return send(response, 404, { status: 'not_found' })
     }
 
@@ -47,17 +52,45 @@ export function createAuth(accounts) {
 
     const credentials = await readCredentials(request)
     if (!credentials) return send(response, 400, { status: 'invalid_request' })
+    if (registering && (!accountTypes.has(credentials.userType) ||
+      Array.from(credentials.password).length < 15 ||
+      !/^[^\s@]+@[^\s@]+$/.test(credentials.email))) {
+      return send(response, 400, { status: 'invalid_registration' })
+    }
     if (pending >= 2) return send(response, 429, { status: 'try_again' })
 
     pending++
     try {
-      const account = await accounts.findOne({ email: credentials.email }, { projection: { password: 1 } })
+      if (registering) {
+        emailIndex ??= accounts.createIndex({ email: 1 }, { unique: true, collation: emailCollation })
+          .catch((error) => {
+            emailIndex = undefined
+            throw error
+          })
+        await emailIndex
+        const salt = randomBytes(16)
+        const hash = await derive(credentials.password, salt, 64, scryptOptions)
+        try {
+          await accounts.insertOne({
+            email: credentials.email,
+            password: 'scrypt:' + salt.toString('hex') + ':' + hash.toString('hex'),
+            user_type: credentials.userType,
+          })
+        } catch (error) {
+          if (error.code === 11000) return send(response, 409, { status: 'email_exists' })
+          throw error
+        }
+        return send(response, 201, { status: 'registered' })
+      }
+
+      const account = await accounts.findOne(
+        { email: credentials.email },
+        { projection: { password: 1 }, collation: emailCollation },
+      )
       const match = typeof account?.password === 'string' && hashPattern.exec(account.password)
       const salt = match ? Buffer.from(match[1], 'hex') : dummySalt
       const expected = match ? Buffer.from(match[2], 'hex') : dummyHash
-      const actual = await derive(credentials.password, salt, 64, {
-        N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024,
-      })
+      const actual = await derive(credentials.password, salt, 64, scryptOptions)
 
       if (!timingSafeEqual(actual, expected) || !match) {
         return send(response, 401, { status: 'invalid_credentials' })
@@ -89,11 +122,11 @@ async function readCredentials(request) {
       }
       chunks.push(chunk)
     }
-    const { email, password } = JSON.parse(Buffer.concat(chunks).toString())
+    const { email, password, userType } = JSON.parse(Buffer.concat(chunks).toString())
     if (typeof email !== 'string' || typeof password !== 'string') return null
     const address = email.trim()
     if (!address || address.length > 254 || !password || Buffer.byteLength(password) > 1024) return null
-    return { email: address, password }
+    return { email: address, password, userType }
   } catch {
     return null
   }

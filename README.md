@@ -61,7 +61,7 @@ dev URL, or open `http://127.0.0.1:3001/api/health` directly. The endpoint
 returns HTTP 200 if MongoDB replies to a ping and 503 if it is unreachable.
 If you change `API_PORT`, update the Vite proxy target to match.
 
-The health check works without a database or collection name. Sign in with an existing email and password from the `dnd.login` collection.
+The health check works without a database or collection name. Sign in with an existing account or select **Register** to create a Player or DM account in the `dnd.login` collection. Registration creates a case-insensitive unique index on email. Existing duplicate emails need to be resolved before that index can be created.
 The `password` field accepts `scrypt:<hex salt>:<hex hash>` with a 16-byte
 salt, 64-byte hash, and scrypt parameters N=131072, r=8, p=1. Sessions are
 kept in memory for up to eight hours and end when the API restarts.
