@@ -56,6 +56,6 @@ Start MongoDB and run `mvn spring-boot:run` in the separate
 Vite forwards `/api` to `http://127.0.0.1:3001` for development and preview.
 Visit `/api/health` on the Vite URL to check the connection.
 
-Configure MongoDB and SMTP in the backend checkout. If you have an existing
+Configure MongoDB in the backend checkout. If you have an existing
 local `.env.server` from the previous Node API, copy the settings to the backend
 checkout and keep the file private. Accounts remain in `dnd.login`.
