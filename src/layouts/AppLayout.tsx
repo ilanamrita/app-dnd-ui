@@ -1,4 +1,4 @@
-import { LayoutGrid, LogIn, LogOut } from 'lucide-react'
+import { LogIn, LogOut } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import background from '../assets/images/background.jpg'
@@ -77,14 +77,10 @@ export function AppLayout() {
             <span className="font-display text-xl leading-none font-bold sm:text-2xl">The DM’s Grimoire</span>
           </Link>
           <nav className="flex shrink-0 items-center gap-1 sm:gap-2" aria-label="Main navigation">
-            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/dashboard" end>
-              <LayoutGrid size={15} strokeWidth={1.65} aria-hidden="true" />
-              Dashboard
-            </NavLink>
             {status === 'signed-in' ? (
-              <button className="dashboard-nav flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm"
+              <button className="dashboard-nav dashboard-nav--accented flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm"
                 type="button" disabled={signingOut} onClick={signOut}>
-                <LogOut className="hidden sm:block" size={15} strokeWidth={1.65} aria-hidden="true" />
+                <LogOut size={15} strokeWidth={1.65} aria-hidden="true" />
                 {signingOut ? 'Logging out…' : 'Log out'}
               </button>
             ) : (

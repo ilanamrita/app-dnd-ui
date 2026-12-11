@@ -71,6 +71,7 @@ body {
 }
 
 .dashboard-nav[aria-current="page"],
+.dashboard-nav--accented,
 .dashboard-nav:hover,
 .back-link {
   border-color: color-mix(in srgb, var(--color-gold) 35%, transparent);
