@@ -8,12 +8,21 @@ const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-night px-3
 export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
+  const [emailError, setEmailError] = useState(false)
   const navigate = useNavigate()
 
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const fields = Object.fromEntries(new FormData(event.currentTarget))
+    const form = event.currentTarget
+    const fields = Object.fromEntries(new FormData(form))
     setMessage('')
+    if (String(fields.email).trim().toLowerCase() !== String(fields.confirmEmail).trim().toLowerCase()) {
+      setEmailError(true)
+      form.querySelector<HTMLInputElement>('#register-confirm-email')?.focus()
+      return
+    }
+
+    setEmailError(false)
     setSubmitting(true)
 
     try {
@@ -50,7 +59,12 @@ export function RegisterPage() {
         <form className="mt-8 space-y-5" onSubmit={register}>
           <div>
             <label className="text-sm font-medium" htmlFor="register-email">Email address</label>
-            <input className={fieldClass} id="register-email" name="email" type="email" autoComplete="username" maxLength={254} required />
+            <input className={fieldClass} id="register-email" name="email" type="email" autoComplete="username" maxLength={254} onChange={() => setEmailError(false)} required />
+          </div>
+          <div>
+            <label className="text-sm font-medium" htmlFor="register-confirm-email">Confirm email</label>
+            <input className={fieldClass} id="register-confirm-email" name="confirmEmail" type="email" autoComplete="off" maxLength={254} aria-invalid={emailError || undefined} aria-describedby={emailError ? 'register-email-error' : undefined} onChange={() => setEmailError(false)} required />
+            {emailError && <p id="register-email-error" className="mt-2 text-sm text-gold-light" role="alert">Email addresses must match.</p>}
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="register-password">Password</label>
