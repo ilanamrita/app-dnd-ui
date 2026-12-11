@@ -58,12 +58,7 @@ export function LoginPage() {
             <input className={fieldClass} id="login-email" name="email" type="email" maxLength={254} autoComplete="username" placeholder="you@example.com" required />
           </div>
           <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <label className="text-sm font-medium" htmlFor="login-password">Password</label>
-              <Link className="rounded-sm text-sm text-gold-light underline underline-offset-4 hover:text-ivory" to="/forgot-password">
-                Forgot password?
-              </Link>
-            </div>
+            <label className="text-sm font-medium" htmlFor="login-password">Password</label>
             <div className="relative">
               <input className={fieldClass + ' pr-20'} id="login-password" name="password" maxLength={1024} type={revealPassword ? 'text' : 'password'} autoComplete="current-password" required />
               <button className="absolute right-1 bottom-1 grid min-h-10 min-w-14 cursor-pointer place-items-center rounded-sm text-sm font-medium text-gold-light hover:text-ivory"
@@ -72,6 +67,9 @@ export function LoginPage() {
                 <span className="sr-only"> password</span>
               </button>
             </div>
+            <Link className="mt-2 ml-auto block w-fit rounded-sm text-sm text-gold-light underline underline-offset-4 hover:text-ivory" to="/forgot-password">
+              Forgot password?
+            </Link>
           </div>
           <button className="min-h-11 w-full cursor-pointer rounded-md bg-gold-light px-4 py-2.5 text-sm font-bold text-night hover:bg-ivory" type="submit" disabled={submitting}>
             {submitting ? 'Logging in…' : 'Log in'}
