@@ -26,7 +26,7 @@ export function HomePage() {
         <p className="mt-3 text-sm leading-relaxed text-muted sm:mt-4 sm:text-base">
           {userType === 'dm'
             ? 'Keep track of your party, prepare encounters, and plan your next session.'
-            : 'Follow your character, revisit the campaign journal, and keep up with the timeline.'}
+            : 'Revisit your character and campaign journal, or start something new.'}
         </p>
       </div>
 

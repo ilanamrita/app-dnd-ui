@@ -32,7 +32,7 @@ All seven placeholder JPEGs live in `src/assets/images/`.
 | `story-tracker.jpg` | Story Tracker |
 | `encounter-tracker.jpg` | Encounter Tracker |
 | `dm-notes.jpg` | DM Notes |
-| `timeline.jpg` | Timeline |
+| `timeline.jpg` | Create |
 | `flowcharts.jpg` | Flowcharts |
 
 Replace a file with a JPEG of the same name. Use a wide image for the background and landscape images with subjects near the center for the cards. Images fill each frame and crop at the edges as needed. If you change a card filename or format, update its import in `src/config/dashboard.ts`. The background image is imported in `src/layouts/AppLayout.tsx`.

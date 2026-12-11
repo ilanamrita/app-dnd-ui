@@ -1,4 +1,4 @@
-import { BookOpen, GitFork, Hourglass, ScrollText, Swords, UserRound, UsersRound } from 'lucide-react'
+import { BookOpen, GitFork, Plus, ScrollText, Swords, UserRound, UsersRound } from 'lucide-react'
 import dmNotes from '../assets/images/dm-notes.jpg'
 import encounterTracker from '../assets/images/encounter-tracker.jpg'
 import flowcharts from '../assets/images/flowcharts.jpg'
@@ -19,6 +19,6 @@ export const dashboardCards: readonly DashboardSection[] = [
   { title: 'DM Notes', image: dmNotes, route: '/dm-notes', icon: ScrollText, userType: 'dm' },
   { title: 'My Character', image: playerTracker, route: '/my-character', icon: UserRound, userType: 'player' },
   { title: 'Campaign Journal', image: storyTracker, route: '/campaign-journal', icon: BookOpen, userType: 'player' },
-  { title: 'Timeline', image: timeline, route: '/timeline', icon: Hourglass },
+  { title: 'Create', image: timeline, route: '/create', icon: Plus },
   { title: 'Flowcharts', image: flowcharts, route: '/flowcharts', icon: GitFork, userType: 'dm' },
 ]

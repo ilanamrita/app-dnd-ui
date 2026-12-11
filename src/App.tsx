@@ -18,6 +18,7 @@ export function App() {
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route element={<SessionGate />}>
           <Route path="dashboard" element={<HomePage />} />
+          <Route path="timeline" element={<Navigate to="/create" replace />} />
           {dashboardCards.map(({ route, title, image, icon, userType }) => (
             <Route
               key={route}
