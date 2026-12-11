@@ -9,7 +9,6 @@ const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-night px-3
 export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
-  const [emailError, setEmailError] = useState(false)
   const [passwordError, setPasswordError] = useState(false)
   const navigate = useNavigate()
 
@@ -18,13 +17,6 @@ export function RegisterPage() {
     const form = event.currentTarget
     const fields = Object.fromEntries(new FormData(form))
     setMessage('')
-    if (String(fields.email).trim().toLowerCase() !== String(fields.confirmEmail).trim().toLowerCase()) {
-      setEmailError(true)
-      form.querySelector<HTMLInputElement>('#register-confirm-email')?.focus()
-      return
-    }
-
-    setEmailError(false)
     if (fields.password !== fields.confirmPassword) {
       setPasswordError(true)
       form.querySelector<HTMLInputElement>('#register-confirm-password')?.focus()
@@ -46,7 +38,7 @@ export function RegisterPage() {
         return
       }
       if (response.status === 409) setMessage('An account already uses that email. Log in or use a different email.')
-      else if (response.status === 400) setMessage('Enter a valid email, a password of at least 15 characters, and an account type.')
+      else if (response.status === 400) setMessage('Enter your first and last names, a valid email, a password of at least 15 characters, and an account type.')
       else if (response.status === 429) setMessage('Please wait a moment and try again.')
       else setMessage('Registration is unavailable. Try again shortly.')
     } catch {
@@ -66,14 +58,19 @@ export function RegisterPage() {
         </div>
 
         <form className="mt-8 space-y-5" onSubmit={register}>
-          <div>
-            <label className="text-sm font-medium" htmlFor="register-email">Email address</label>
-            <input className={fieldClass} id="register-email" name="email" type="email" autoComplete="username" maxLength={254} onChange={() => setEmailError(false)} required />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label className="text-sm font-medium" htmlFor="register-first-name">First name</label>
+              <input className={fieldClass} id="register-first-name" name="firstName" autoComplete="given-name" maxLength={100} required />
+            </div>
+            <div>
+              <label className="text-sm font-medium" htmlFor="register-last-name">Last name</label>
+              <input className={fieldClass} id="register-last-name" name="lastName" autoComplete="family-name" maxLength={100} required />
+            </div>
           </div>
           <div>
-            <label className="text-sm font-medium" htmlFor="register-confirm-email">Confirm email</label>
-            <input className={fieldClass} id="register-confirm-email" name="confirmEmail" type="email" autoComplete="off" maxLength={254} aria-invalid={emailError || undefined} aria-describedby={emailError ? 'register-email-error' : undefined} onChange={() => setEmailError(false)} required />
-            {emailError && <p id="register-email-error" className="mt-2 text-sm text-gold-light" role="alert">Email addresses must match.</p>}
+            <label className="text-sm font-medium" htmlFor="register-email">Email address</label>
+            <input className={fieldClass} id="register-email" name="email" type="email" autoComplete="username" maxLength={254} required />
           </div>
           <div>
             <NewPasswordField id="register-password" name="password" label="Password" fieldClass={fieldClass}

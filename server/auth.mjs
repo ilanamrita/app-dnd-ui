@@ -52,14 +52,12 @@ export function createAuth(accounts) {
 
     const credentials = await readCredentials(request)
     if (!credentials) return send(response, 400, { status: 'invalid_request' })
-    if (registering && (!accountTypes.has(credentials.userType) ||
+    if (registering && (!credentials.firstName || credentials.firstName.length > 100 ||
+      !credentials.lastName || credentials.lastName.length > 100 ||
+      !accountTypes.has(credentials.userType) ||
       Array.from(credentials.password).length < 15 ||
       !/^[^\s@]+@[^\s@]+$/.test(credentials.email))) {
       return send(response, 400, { status: 'invalid_registration' })
-    }
-    if (registering && (typeof credentials.confirmEmail !== 'string' ||
-      credentials.confirmEmail.trim().toLowerCase() !== credentials.email.toLowerCase())) {
-      return send(response, 400, { status: 'email_mismatch' })
     }
     if (registering && credentials.confirmPassword !== credentials.password) {
       return send(response, 400, { status: 'password_mismatch' })
@@ -79,6 +77,8 @@ export function createAuth(accounts) {
         const hash = await derive(credentials.password, salt, 64, scryptOptions)
         try {
           await accounts.insertOne({
+            first_name: credentials.firstName,
+            last_name: credentials.lastName,
             email: credentials.email,
             password: 'scrypt:' + salt.toString('hex') + ':' + hash.toString('hex'),
             user_type: credentials.userType,
@@ -129,11 +129,18 @@ async function readCredentials(request) {
       }
       chunks.push(chunk)
     }
-    const { email, confirmEmail, password, confirmPassword, userType } = JSON.parse(Buffer.concat(chunks).toString())
+    const { email, password, confirmPassword, userType, firstName, lastName } = JSON.parse(Buffer.concat(chunks).toString())
     if (typeof email !== 'string' || typeof password !== 'string') return null
     const address = email.trim()
     if (!address || address.length > 254 || !password || Buffer.byteLength(password) > 1024) return null
-    return { email: address, confirmEmail, password, confirmPassword, userType }
+    return {
+      email: address,
+      password,
+      confirmPassword,
+      userType,
+      firstName: typeof firstName === 'string' ? firstName.trim() : '',
+      lastName: typeof lastName === 'string' ? lastName.trim() : '',
+    }
   } catch {
     return null
   }
