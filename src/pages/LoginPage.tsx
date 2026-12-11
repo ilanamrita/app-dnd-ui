@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
 import { SectionDivider } from '../components/SectionDivider'
 
 const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-black/30 px-3.5 py-3 text-ivory placeholder:text-muted/75'
@@ -9,9 +9,33 @@ export function LoginPage() {
   const [revealPassword, setRevealPassword] = useState(false)
   const [message, setMessage] = useState('')
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const [submitting, setSubmitting] = useState(false)
+  const navigate = useNavigate()
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setMessage('Sign-in is currently unavailable. You can still open the dashboard.')
+    const data = new FormData(event.currentTarget)
+    setMessage('')
+    setSubmitting(true)
+
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: data.get('email'), password: data.get('password') }),
+      })
+      if (response.ok && (await response.json()).authenticated === true) {
+        await navigate('/dashboard', { replace: true })
+        return
+      }
+      if (response.status === 401) setMessage('Email or password is incorrect.')
+      else if (response.status === 429) setMessage('Please wait a moment and try again.')
+      else setMessage('Sign-in is unavailable. Try again shortly.')
+    } catch {
+      setMessage('Sign-in is unavailable. Try again shortly.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -24,15 +48,15 @@ export function LoginPage() {
           <p className="mt-3 text-sm text-muted">Sign in to The DM’s Grimoire.</p>
         </div>
 
-        <form className="mt-8 space-y-5" aria-describedby="login-preview" onSubmit={handleSubmit}>
+        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
           <div>
             <label className="text-sm font-medium" htmlFor="login-email">Email address</label>
-            <input className={fieldClass} id="login-email" type="email" autoComplete="username" placeholder="you@example.com" required />
+            <input className={fieldClass} id="login-email" name="email" type="email" maxLength={254} autoComplete="username" placeholder="you@example.com" required />
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="login-password">Password</label>
             <div className="relative">
-              <input className={fieldClass + ' pr-20'} id="login-password" type={revealPassword ? 'text' : 'password'} autoComplete="current-password" required />
+              <input className={fieldClass + ' pr-20'} id="login-password" name="password" maxLength={1024} type={revealPassword ? 'text' : 'password'} autoComplete="current-password" required />
               <button className="absolute right-1 bottom-1 grid min-h-10 min-w-14 cursor-pointer place-items-center rounded-sm text-sm font-medium text-gold-light hover:text-ivory"
                 type="button" aria-controls="login-password" onClick={() => setRevealPassword(!revealPassword)}>
                 {revealPassword ? 'Hide' : 'Show'}
@@ -40,15 +64,11 @@ export function LoginPage() {
               </button>
             </div>
           </div>
-          <button className="min-h-11 w-full cursor-pointer rounded-md bg-gold-light px-4 py-2.5 text-sm font-bold text-night hover:bg-ivory" type="submit">
-            Log in
+          <button className="min-h-11 w-full cursor-pointer rounded-md bg-gold-light px-4 py-2.5 text-sm font-bold text-night hover:bg-ivory" type="submit" disabled={submitting}>
+            {submitting ? 'Logging in…' : 'Log in'}
           </button>
         </form>
-        <p id="login-preview" className="mt-5 text-center text-sm text-muted">Preview only. Use sample credentials.</p>
         <p className="mt-2 text-center text-sm text-gold-light empty:mt-0" role="status">{message}</p>
-        <Link className="mx-auto mt-3 flex min-h-11 w-fit items-center rounded-sm px-2 text-sm font-medium text-gold-light underline underline-offset-4 hover:text-ivory" to="/dashboard">
-          Continue to dashboard
-        </Link>
       </section>
     </div>
   )

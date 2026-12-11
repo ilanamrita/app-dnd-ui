@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite to see the login preview. Select **Continue to dashboard** to open the campaign dashboard at `/dashboard`. To check types, build for production, and preview the build locally, run:
+Open the local URL printed by Vite to sign in. Start the local API and MongoDB first, as described below. To check types, build for production, and preview the build locally, run:
 
 ```sh
 npm run typecheck
@@ -48,3 +48,23 @@ Edit `src/styles/theme.css` to change the colors and font families in the Tailwi
 3. Visit the dashboard and follow the new card. Both the card and its placeholder route are registered from the same configuration.
 
 The home grid displays one column below 640px, two columns from 640px, and three columns from 1024px. The shared layout is in `src/layouts/`, page views in `src/pages/`, reusable UI in `src/components/`, and shared TypeScript types in `src/types/`.
+
+## Connect local MongoDB
+
+Start your existing MongoDB service. The API defaults to `mongodb://127.0.0.1:27017`.
+For a different MongoDB port or a connection that requires credentials, copy
+`.env.server.example` to `.env.server` and update `MONGODB_URI`. Git ignores
+`.env.server`. Keep its contents private.
+
+Run `npm run dev:api` alongside `npm run dev`. Visit `/api/health` on the Vite
+dev URL, or open `http://127.0.0.1:3001/api/health` directly. The endpoint
+returns HTTP 200 if MongoDB replies to a ping and 503 if it is unreachable.
+If you change `API_PORT`, update the Vite proxy target to match.
+
+The health check works without a database or collection name. Sign in with an existing email and password from the `dnd.login` collection.
+The `password` field accepts `scrypt:<hex salt>:<hex hash>` with a 16-byte
+salt, 64-byte hash, and scrypt parameters N=131072, r=8, p=1. Sessions are
+kept in memory for up to eight hours and end when the API restarts.
+
+This setup is for local development. The Vite production build contains the
+frontend, and the MongoDB connection runs in the separate Node.js API.
