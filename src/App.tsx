@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { dashboardCards } from './config/dashboard'
 import { AppLayout } from './layouts/AppLayout'
 import { SessionGate } from './layouts/SessionGate'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -14,6 +15,7 @@ export function App() {
         <Route index element={<LoginPage />} />
         <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route element={<SessionGate />}>
           <Route path="dashboard" element={<HomePage />} />
           {dashboardCards.map(({ route, title, image, icon }) => (
