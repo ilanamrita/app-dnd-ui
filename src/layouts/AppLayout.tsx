@@ -4,15 +4,20 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import background from '../assets/images/background.jpg'
 import { BrandMark } from '../components/BrandMark'
 
-export interface SessionContext {
+interface Session {
   status: 'checking' | 'signed-in' | 'signed-out' | 'unavailable'
-  onSignedIn: () => void
+  firstName?: string
+}
+
+export interface SessionContext extends Session {
+  onSignedIn: (firstName?: string) => void
 }
 
 export function AppLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const [status, setStatus] = useState<SessionContext['status']>('checking')
+  const [session, setSession] = useState<Session>({ status: 'checking' })
+  const { status } = session
   const [signingOut, setSigningOut] = useState(false)
   const [message, setMessage] = useState('')
   const previousPath = useRef(pathname)
@@ -28,19 +33,29 @@ export function AppLayout() {
 
   useEffect(() => {
     const controller = new AbortController()
-    function finishCheck(result: SessionContext['status']) {
+    function finishCheck(result: Session) {
       if (!controller.signal.aborted) {
-        setStatus((current) => current === 'checking' ? result : current)
+        setSession((current) => current.status === 'checking' ? result : current)
       }
     }
     async function checkSession() {
       try {
         const response = await fetch('/api/session', { signal: controller.signal })
-        if (response.status === 401) finishCheck('signed-out')
-        else if (response.ok && (await response.json()).authenticated === true) finishCheck('signed-in')
-        else finishCheck('unavailable')
+        if (response.status === 401) {
+          finishCheck({ status: 'signed-out' })
+          return
+        }
+        if (response.ok) {
+          const result = await response.json()
+          if (result.authenticated === true) {
+            const firstName = typeof result.firstName === 'string' ? result.firstName : undefined
+            finishCheck({ status: 'signed-in', firstName })
+            return
+          }
+        }
+        finishCheck({ status: 'unavailable' })
       } catch {
-        finishCheck('unavailable')
+        finishCheck({ status: 'unavailable' })
       }
     }
     void checkSession()
@@ -53,7 +68,7 @@ export function AppLayout() {
     try {
       const response = await fetch('/api/logout', { method: 'POST' })
       if (!response.ok || (await response.json()).authenticated !== false) throw new Error()
-      setStatus('signed-out')
+      setSession({ status: 'signed-out' })
       await navigate('/', { replace: true })
     } catch {
       setMessage('Sign-out is unavailable. Try again shortly.')
@@ -95,7 +110,7 @@ export function AppLayout() {
 
       <main className="flex flex-1 flex-col" id="main-content" ref={main} tabIndex={-1}>
         {message && <p className="px-5 pt-4 text-center text-sm text-muted" role="status">{message}</p>}
-        <Outlet context={{ status, onSignedIn: () => setStatus('signed-in') } satisfies SessionContext} />
+        <Outlet context={{ ...session, onSignedIn: (firstName) => setSession({ status: 'signed-in', firstName }) } satisfies SessionContext} />
       </main>
 
       <footer className="border-t border-gold/14 bg-night/45 px-5 py-5 text-center">

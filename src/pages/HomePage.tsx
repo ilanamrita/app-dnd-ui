@@ -1,8 +1,12 @@
+import { useOutletContext } from 'react-router'
 import { DashboardCard } from '../components/DashboardCard'
 import { SectionDivider } from '../components/SectionDivider'
 import { dashboardCards } from '../config/dashboard'
+import type { SessionContext } from '../layouts/AppLayout'
 
 export function HomePage() {
+  const { firstName } = useOutletContext<SessionContext>()
+
   return (
     <div className="mx-auto w-full max-w-[76rem] px-6 pt-9 pb-10 sm:px-10 sm:pt-11 lg:pt-12 lg:pb-12">
       <title>Tales at the Table</title>
@@ -14,6 +18,9 @@ export function HomePage() {
         <h1 className="mt-2 font-display text-[clamp(3rem,7vw,5.65rem)] leading-[0.98] font-semibold tracking-[-0.035em] text-ivory">
           Tales at the Table
         </h1>
+        <p className="mt-4 [overflow-wrap:anywhere] font-display text-3xl font-semibold text-gold-light">
+          {firstName ? `Welcome, ${firstName}!` : 'Welcome!'}
+        </p>
         <p className="mt-3 text-sm leading-relaxed text-muted sm:mt-4 sm:text-base">
           Keep track of your party, prepare encounters, and plan your next session.
         </p>

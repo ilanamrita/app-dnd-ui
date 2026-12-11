@@ -27,10 +27,13 @@ export function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: data.get('email'), password: data.get('password') }),
       })
-      if (response.ok && (await response.json()).authenticated === true) {
-        onSignedIn()
-        await navigate('/dashboard', { replace: true })
-        return
+      if (response.ok) {
+        const result = await response.json()
+        if (result.authenticated === true) {
+          onSignedIn(typeof result.firstName === 'string' ? result.firstName : undefined)
+          await navigate('/dashboard', { replace: true })
+          return
+        }
       }
       if (response.status === 401) setMessage('Email or password is incorrect.')
       else if (response.status === 429) setMessage('Please wait a moment and try again.')

@@ -2,7 +2,8 @@ import { Link, Navigate, Outlet, useOutletContext } from 'react-router'
 import type { SessionContext } from './AppLayout'
 
 export function SessionGate() {
-  const { status } = useOutletContext<SessionContext>()
+  const session = useOutletContext<SessionContext>()
+  const { status } = session
 
   if (status === 'signed-out') return <Navigate to="/" replace />
   if (status === 'checking') return <p className="p-8 text-center text-muted" role="status">Checking session…</p>
@@ -14,5 +15,5 @@ export function SessionGate() {
     )
   }
 
-  return <Outlet />
+  return <Outlet context={session} />
 }
