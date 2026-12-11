@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { MongoClient } from 'mongodb'
+import { createAuth } from './auth.mjs'
 
 try {
   process.loadEnvFile('.env.server')
@@ -11,12 +12,18 @@ const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017'
 const port = Number(process.env.API_PORT || 3001)
 const client = new MongoClient(uri, { serverSelectionTimeoutMS: 2500 })
 
+const handleAuth = createAuth(client.db('dnd').collection('login'))
+
+function send(response, code, body) {
+  response.writeHead(code).end(JSON.stringify(body))
+}
+
 const server = createServer(async (request, response) => {
   response.setHeader('Content-Type', 'application/json')
   response.setHeader('Cache-Control', 'no-store')
 
   if (request.url !== '/api/health') {
-    response.writeHead(404).end(JSON.stringify({ status: 'not_found' }))
+    await handleAuth(request, response, send)
     return
   }
   if (request.method !== 'GET') {

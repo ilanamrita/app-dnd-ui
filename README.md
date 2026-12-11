@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite to see the login preview. Select **Continue to dashboard** to open the campaign dashboard at `/dashboard`. To check types, build for production, and preview the build locally, run:
+Open the local URL printed by Vite to sign in. Start the local API and MongoDB first, as described below. To check types, build for production, and preview the build locally, run:
 
 ```sh
 npm run typecheck
@@ -61,6 +61,10 @@ dev URL, or open `http://127.0.0.1:3001/api/health` directly. The endpoint
 returns HTTP 200 if MongoDB replies to a ping and 503 if it is unreachable.
 If you change `API_PORT`, update the Vite proxy target to match.
 
-The health check works without a database or collection name. Login is still a
-frontend preview. The Vite production build contains the frontend, and the
-MongoDB connection runs in the separate Node.js API.
+The health check works without a database or collection name. Sign in with an existing email and password from the `dnd.login` collection.
+The `password` field accepts `scrypt:<hex salt>:<hex hash>` with a 16-byte
+salt, 64-byte hash, and scrypt parameters N=131072, r=8, p=1. Sessions are
+kept in memory for up to eight hours and end when the API restarts.
+
+This setup is for local development. The Vite production build contains the
+frontend, and the MongoDB connection runs in the separate Node.js API.
