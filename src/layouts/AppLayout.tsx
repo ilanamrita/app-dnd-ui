@@ -83,12 +83,12 @@ export function AppLayout() {
                 <LogOut size={15} strokeWidth={1.65} aria-hidden="true" />
                 {signingOut ? 'Logging out…' : 'Log out'}
               </button>
-            ) : (
+            ) : pathname !== '/' ? (
               <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/" end>
                 <LogIn className="hidden sm:block" size={15} strokeWidth={1.65} aria-hidden="true" />
                 Log in
               </NavLink>
-            )}
+            ) : null}
           </nav>
         </div>
       </header>
