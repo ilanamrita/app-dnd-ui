@@ -12,7 +12,7 @@ interface SectionPageProps {
 export function SectionPage({ title, image, icon: Icon }: SectionPageProps) {
   return (
     <div className="mx-auto w-full max-w-[76rem] px-6 py-9 sm:px-10 sm:py-12">
-      <title>{`${title} | The DM’s Grimoire`}</title>
+      <title>{`${title} | Tales at the Table`}</title>
       <Link className="back-link mb-6 inline-flex min-h-10 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium" to="/dashboard">
         <ArrowLeft size={16} strokeWidth={1.65} aria-hidden="true" />
         Back to dashboard

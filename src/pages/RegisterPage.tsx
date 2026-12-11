@@ -49,7 +49,7 @@ export function RegisterPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 items-center px-5 py-10 sm:px-8 sm:py-16">
-      <title>Register | The DM’s Grimoire</title>
+      <title>Register | Tales at the Table</title>
       <section aria-labelledby="register-title" className="w-full rounded-xl border border-card-line bg-night/95 px-6 py-8 shadow-2xl sm:px-10 sm:py-10">
         <div className="text-center">
           <SectionDivider />

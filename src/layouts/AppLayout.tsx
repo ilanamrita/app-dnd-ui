@@ -74,7 +74,7 @@ export function AppLayout() {
         <div className="mx-auto flex h-17 max-w-[91rem] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-10 lg:h-18">
           <Link className="flex items-center gap-3 text-ivory" to="/">
             <BrandMark />
-            <span className="font-display text-xl leading-none font-bold sm:text-2xl">The DM’s Grimoire</span>
+            <span className="font-display text-xl leading-none font-bold sm:text-2xl">Tales at the Table</span>
           </Link>
           <nav className="flex shrink-0 items-center gap-1 sm:gap-2" aria-label="Main navigation">
             {status === 'signed-in' ? (

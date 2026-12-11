@@ -44,12 +44,12 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 items-center px-5 py-10 sm:px-8 sm:py-16">
-      <title>Log in | The DM’s Grimoire</title>
+      <title>Log in | Tales at the Table</title>
       <section aria-labelledby="login-title" className="w-full rounded-xl border border-card-line bg-night/95 px-6 py-8 shadow-2xl sm:px-10 sm:py-10">
         <div className="text-center">
           <SectionDivider />
           <h1 id="login-title" className="mt-4 font-display text-5xl leading-none font-semibold sm:text-6xl">Log in</h1>
-          <p className="mt-3 text-sm text-muted">Sign in to The DM’s Grimoire.</p>
+          <p className="mt-3 text-sm text-muted">Sign in to Tales at the Table.</p>
         </div>
 
         {state?.registered === true && (

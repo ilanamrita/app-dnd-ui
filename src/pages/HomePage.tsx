@@ -5,14 +5,14 @@ import { dashboardCards } from '../config/dashboard'
 export function HomePage() {
   return (
     <div className="mx-auto w-full max-w-[76rem] px-6 pt-9 pb-10 sm:px-10 sm:pt-11 lg:pt-12 lg:pb-12">
-      <title>Tristian’s Grimoire</title>
+      <title>Tales at the Table</title>
       <div className="mb-8 text-center sm:mb-9 lg:mb-10">
         <SectionDivider />
         <p className="mt-4 text-[0.625rem] font-semibold tracking-[0.3em] text-gold-light uppercase sm:text-[0.6875rem]">
-          Dungeon Master Workspace
+          Campaign Workspace
         </p>
         <h1 className="mt-2 font-display text-[clamp(3rem,7vw,5.65rem)] leading-[0.98] font-semibold tracking-[-0.035em] text-ivory">
-          Tristian’s Grimoire
+          Tales at the Table
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted sm:mt-4 sm:text-base">
           Keep track of your party, prepare encounters, and plan your next session.

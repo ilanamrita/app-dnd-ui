@@ -1,4 +1,4 @@
-# The DM’s Grimoire
+# Tales at the Table
 
 A Dungeons & Dragons campaign dashboard built with React, TypeScript, Vite, Tailwind CSS, and React Router. The six campaign sections have their own routes and placeholder pages.
 
