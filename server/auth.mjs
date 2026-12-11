@@ -61,6 +61,9 @@ export function createAuth(accounts) {
       credentials.confirmEmail.trim().toLowerCase() !== credentials.email.toLowerCase())) {
       return send(response, 400, { status: 'email_mismatch' })
     }
+    if (registering && credentials.confirmPassword !== credentials.password) {
+      return send(response, 400, { status: 'password_mismatch' })
+    }
     if (pending >= 2) return send(response, 429, { status: 'try_again' })
 
     pending++
@@ -126,11 +129,11 @@ async function readCredentials(request) {
       }
       chunks.push(chunk)
     }
-    const { email, confirmEmail, password, userType } = JSON.parse(Buffer.concat(chunks).toString())
+    const { email, confirmEmail, password, confirmPassword, userType } = JSON.parse(Buffer.concat(chunks).toString())
     if (typeof email !== 'string' || typeof password !== 'string') return null
     const address = email.trim()
     if (!address || address.length > 254 || !password || Buffer.byteLength(password) > 1024) return null
-    return { email: address, confirmEmail, password, userType }
+    return { email: address, confirmEmail, password, confirmPassword, userType }
   } catch {
     return null
   }

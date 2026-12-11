@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { NewPasswordField } from '../components/NewPasswordField'
 import { SectionDivider } from '../components/SectionDivider'
 
 const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-night px-3.5 py-3 text-ivory placeholder:text-muted/75'
@@ -9,6 +10,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
   const [emailError, setEmailError] = useState(false)
+  const [passwordError, setPasswordError] = useState(false)
   const navigate = useNavigate()
 
   async function register(event: FormEvent<HTMLFormElement>) {
@@ -23,6 +25,13 @@ export function RegisterPage() {
     }
 
     setEmailError(false)
+    if (fields.password !== fields.confirmPassword) {
+      setPasswordError(true)
+      form.querySelector<HTMLInputElement>('#register-confirm-password')?.focus()
+      return
+    }
+
+    setPasswordError(false)
     setSubmitting(true)
 
     try {
@@ -67,9 +76,14 @@ export function RegisterPage() {
             {emailError && <p id="register-email-error" className="mt-2 text-sm text-gold-light" role="alert">Email addresses must match.</p>}
           </div>
           <div>
-            <label className="text-sm font-medium" htmlFor="register-password">Password</label>
-            <input className={fieldClass} id="register-password" name="password" type="password" autoComplete="new-password" aria-describedby="register-password-hint" minLength={15} maxLength={1024} required />
+            <NewPasswordField id="register-password" name="password" label="Password" fieldClass={fieldClass}
+              description="register-password-hint" onChange={() => setPasswordError(false)} />
             <p className="mt-2 text-sm text-muted" id="register-password-hint">Use at least 15 characters.</p>
+          </div>
+          <div>
+            <NewPasswordField id="register-confirm-password" name="confirmPassword" label="Confirm password" fieldClass={fieldClass}
+              description={passwordError ? 'register-password-error' : undefined} invalid={passwordError} onChange={() => setPasswordError(false)} />
+            {passwordError && <p id="register-password-error" className="mt-2 text-sm text-gold-light" role="alert">Passwords must match.</p>}
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="register-type">Account type</label>
