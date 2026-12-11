@@ -36,9 +36,9 @@ export function AppLayout() {
               <LayoutGrid size={15} strokeWidth={1.65} aria-hidden="true" />
               Dashboard
             </NavLink>
-            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/" end>
+            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/sign-in" end>
               <LogIn className="hidden sm:block" size={15} strokeWidth={1.65} aria-hidden="true" />
-              Log in
+              Sign in
             </NavLink>
           </nav>
         </div>
