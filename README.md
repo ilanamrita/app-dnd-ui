@@ -48,3 +48,19 @@ Edit `src/styles/theme.css` to change the colors and font families in the Tailwi
 3. Visit the dashboard and follow the new card. Both the card and its placeholder route are registered from the same configuration.
 
 The home grid displays one column below 640px, two columns from 640px, and three columns from 1024px. The shared layout is in `src/layouts/`, page views in `src/pages/`, reusable UI in `src/components/`, and shared TypeScript types in `src/types/`.
+
+## Connect local MongoDB
+
+Start your existing MongoDB service. The API defaults to `mongodb://127.0.0.1:27017`.
+For a different MongoDB port or a connection that requires credentials, copy
+`.env.server.example` to `.env.server` and update `MONGODB_URI`. Git ignores
+`.env.server`. Keep its contents private.
+
+Run `npm run dev:api` alongside `npm run dev`. Visit `/api/health` on the Vite
+dev URL, or open `http://127.0.0.1:3001/api/health` directly. The endpoint
+returns HTTP 200 if MongoDB replies to a ping and 503 if it is unreachable.
+If you change `API_PORT`, update the Vite proxy target to match.
+
+The health check works without a database or collection name. Login is still a
+frontend preview. The Vite production build contains the frontend, and the
+MongoDB connection runs in the separate Node.js API.
