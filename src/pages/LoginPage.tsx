@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import { SectionDivider } from '../components/SectionDivider'
 
 const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-black/30 px-3.5 py-3 text-ivory placeholder:text-muted/75'
@@ -45,6 +46,9 @@ export function LoginPage() {
         </form>
         <p id="login-preview" className="mt-5 text-center text-sm text-muted">Preview only. Use sample credentials.</p>
         <p className="mt-2 text-center text-sm text-gold-light empty:mt-0" role="status">{message}</p>
+        <Link className="mx-auto mt-3 flex min-h-11 w-fit items-center rounded-sm px-2 text-sm font-medium text-gold-light underline underline-offset-4 hover:text-ivory" to="/dashboard">
+          Continue to dashboard
+        </Link>
       </section>
     </div>
   )

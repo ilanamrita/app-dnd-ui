@@ -32,11 +32,11 @@ export function AppLayout() {
             <span className="font-display text-xl leading-none font-bold sm:text-2xl">The DM’s Grimoire</span>
           </Link>
           <nav className="flex shrink-0 items-center gap-1 sm:gap-2" aria-label="Main navigation">
-            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/" end>
+            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/dashboard" end>
               <LayoutGrid size={15} strokeWidth={1.65} aria-hidden="true" />
               Dashboard
             </NavLink>
-            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/login">
+            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/" end>
               <LogIn className="hidden sm:block" size={15} strokeWidth={1.65} aria-hidden="true" />
               Log in
             </NavLink>
