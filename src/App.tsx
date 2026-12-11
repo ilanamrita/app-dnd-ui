@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { dashboardCards } from './config/dashboard'
 import { AppLayout } from './layouts/AppLayout'
 import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
 import { SectionPage } from './pages/SectionPage'
 
 export function App() {
@@ -9,6 +10,7 @@ export function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="login" element={<LoginPage />} />
         {dashboardCards.map(({ route, title, image, icon }) => (
           <Route
             key={route}
