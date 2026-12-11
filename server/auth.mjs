@@ -1,5 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
+import { createRegistrationCodes } from './registration-codes.mjs'
 
 const derive = promisify(scrypt)
 const scryptOptions = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }
@@ -10,7 +11,8 @@ const sessionLifetime = 8 * 60 * 60
 const cookieName = 'grimoire_session'
 const cookieOptions = 'Path=/; HttpOnly; SameSite=Strict'
 
-export function createAuth(accounts) {
+export function createAuth(accounts, sendCode) {
+  const registration = createRegistrationCodes(accounts, sendCode)
   const sessions = new Map()
   const dummySalt = randomBytes(16)
   const dummyHash = randomBytes(64)
@@ -42,7 +44,8 @@ export function createAuth(accounts) {
     }
 
     const registering = url === '/api/register'
-    if (method !== 'POST' || (!registering && url !== '/api/login')) {
+    const verifying = url === '/api/register/verify'
+    if (method !== 'POST' || (!registering && !verifying && url !== '/api/login')) {
       return send(response, 404, { status: 'not_found' })
     }
 
@@ -50,15 +53,27 @@ export function createAuth(accounts) {
       return send(response, 415, { status: 'unsupported_media_type' })
     }
 
-    const credentials = await readCredentials(request)
+    const body = await readJson(request)
+    if (verifying) {
+      const { verificationId, code } = body ?? {}
+      if (typeof verificationId !== 'string' || !/^[a-f0-9]{64}$/.test(verificationId) ||
+        typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) {
+        return send(response, 400, { status: 'invalid_code' })
+      }
+      const { code: statusCode, status } = await registration.verify(verificationId, code)
+      return send(response, statusCode, { status })
+    }
+
+    const credentials = readCredentials(body)
     if (!credentials) return send(response, 400, { status: 'invalid_request' })
     if (registering && (!credentials.firstName || credentials.firstName.length > 100 ||
       !credentials.lastName || credentials.lastName.length > 100 ||
       !accountTypes.has(credentials.userType) ||
       Array.from(credentials.password).length < 15 ||
-      !/^[^\s@]+@[^\s@]+$/.test(credentials.email))) {
+      !/^[^\s@,;<>()[\]:"\\]+@[a-z0-9.-]+\.[a-z0-9-]+$/i.test(credentials.email))) {
       return send(response, 400, { status: 'invalid_registration' })
     }
+    if (registering && !sendCode) return send(response, 503, { status: 'mail_unavailable' })
     if (registering && credentials.confirmPassword !== credentials.password) {
       return send(response, 400, { status: 'password_mismatch' })
     }
@@ -73,21 +88,22 @@ export function createAuth(accounts) {
             throw error
           })
         await emailIndex
+        const existing = await accounts.findOne(
+          { email: credentials.email },
+          { projection: { _id: 1 }, collation: emailCollation },
+        )
+        if (existing) return send(response, 409, { status: 'email_exists' })
+
         const salt = randomBytes(16)
         const hash = await derive(credentials.password, salt, 64, scryptOptions)
-        try {
-          await accounts.insertOne({
-            first_name: credentials.firstName,
-            last_name: credentials.lastName,
-            email: credentials.email,
-            password: 'scrypt:' + salt.toString('hex') + ':' + hash.toString('hex'),
-            user_type: credentials.userType,
-          })
-        } catch (error) {
-          if (error.code === 11000) return send(response, 409, { status: 'email_exists' })
-          throw error
-        }
-        return send(response, 201, { status: 'registered' })
+        const { code, ...result } = await registration.start({
+          first_name: credentials.firstName,
+          last_name: credentials.lastName,
+          email: credentials.email,
+          password: 'scrypt:' + salt.toString('hex') + ':' + hash.toString('hex'),
+          user_type: credentials.userType,
+        })
+        return send(response, code, result)
       }
 
       const account = await accounts.findOne(
@@ -117,7 +133,7 @@ export function createAuth(accounts) {
   }
 }
 
-async function readCredentials(request) {
+async function readJson(request) {
   const chunks = []
   let size = 0
   try {
@@ -129,19 +145,23 @@ async function readCredentials(request) {
       }
       chunks.push(chunk)
     }
-    const { email, password, confirmPassword, userType, firstName, lastName } = JSON.parse(Buffer.concat(chunks).toString())
-    if (typeof email !== 'string' || typeof password !== 'string') return null
-    const address = email.trim()
-    if (!address || address.length > 254 || !password || Buffer.byteLength(password) > 1024) return null
-    return {
-      email: address,
-      password,
-      confirmPassword,
-      userType,
-      firstName: typeof firstName === 'string' ? firstName.trim() : '',
-      lastName: typeof lastName === 'string' ? lastName.trim() : '',
-    }
+    return JSON.parse(Buffer.concat(chunks).toString())
   } catch {
     return null
+  }
+}
+
+function readCredentials(body) {
+  const { email, password, confirmPassword, userType, firstName, lastName } = body ?? {}
+  if (typeof email !== 'string' || typeof password !== 'string') return null
+  const address = email.trim()
+  if (!address || address.length > 254 || !password || Buffer.byteLength(password) > 1024) return null
+  return {
+    email: address,
+    password,
+    confirmPassword,
+    userType,
+    firstName: typeof firstName === 'string' ? firstName.trim() : '',
+    lastName: typeof lastName === 'string' ? lastName.trim() : '',
   }
 }

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { MongoClient } from 'mongodb'
 import { createAuth } from './auth.mjs'
+import { createRegistrationMailer } from './mailer.mjs'
 
 try {
   process.loadEnvFile('.env.server')
@@ -12,7 +13,7 @@ const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017'
 const port = Number(process.env.API_PORT || 3001)
 const client = new MongoClient(uri, { serverSelectionTimeoutMS: 2500 })
 
-const handleAuth = createAuth(client.db('dnd').collection('login'))
+const handleAuth = createAuth(client.db('dnd').collection('login'), createRegistrationMailer(process.env))
 
 function send(response, code, body) {
   response.writeHead(code).end(JSON.stringify(body))

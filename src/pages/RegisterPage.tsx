@@ -10,6 +10,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
   const [passwordError, setPasswordError] = useState(false)
+  const [verification, setVerification] = useState<{ id: string; email: string } | null>(null)
   const navigate = useNavigate()
 
   async function register(event: FormEvent<HTMLFormElement>) {
@@ -33,16 +34,47 @@ export function RegisterPage() {
         body: JSON.stringify(fields),
       })
 
-      if (response.status === 201 && (await response.json()).status === 'registered') {
-        await navigate('/', { replace: true, state: { registered: true } })
+      const result = await response.json()
+      if (response.status === 202 && typeof result.verificationId === 'string') {
+        setVerification({ id: result.verificationId, email: String(fields.email).trim() })
         return
       }
       if (response.status === 409) setMessage('An account already uses that email. Log in or use a different email.')
       else if (response.status === 400) setMessage('Enter your first and last names, a valid email, a password of at least 15 characters, and an account type.')
-      else if (response.status === 429) setMessage('Please wait a moment and try again.')
+      else if (response.status === 429) setMessage('Wait a minute before requesting another code.')
+      else if (result.status === 'mail_unavailable') setMessage('Email delivery is unavailable. Try again shortly.')
       else setMessage('Registration is unavailable. Try again shortly.')
     } catch {
       setMessage('Registration is unavailable. Try again shortly.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!verification) return
+
+    const code = new FormData(event.currentTarget).get('code')
+    setMessage('')
+    setSubmitting(true)
+    try {
+      const response = await fetch('/api/register/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verificationId: verification.id, code }),
+      })
+      const result = await response.json()
+      if (response.status === 201 && result.status === 'registered') {
+        await navigate('/', { replace: true, state: { registered: true } })
+        return
+      }
+      if (response.status === 400) setMessage('That code is incorrect. Check the email and try again.')
+      else if (response.status === 410) setMessage('That code has expired or has too many incorrect attempts. Go back to request a new code.')
+      else if (response.status === 409) setMessage('An account already uses that email. Return to log in.')
+      else setMessage('Verification is unavailable. Try again shortly.')
+    } catch {
+      setMessage('Verification is unavailable. Try again shortly.')
     } finally {
       setSubmitting(false)
     }
@@ -54,10 +86,19 @@ export function RegisterPage() {
       <section aria-labelledby="register-title" className="w-full rounded-xl border border-card-line bg-night/95 px-6 py-8 shadow-2xl sm:px-10 sm:py-10">
         <div className="text-center">
           <SectionDivider />
-          <h1 id="register-title" className="mt-4 font-display text-5xl leading-none font-semibold sm:text-6xl">Create an account</h1>
+          <h1 id="register-title" className="mt-4 font-display text-5xl leading-none font-semibold sm:text-6xl">{verification ? 'Verify your email' : 'Create an account'}</h1>
+          {verification && <p className="mt-4 break-words text-sm text-muted">Enter the six-digit code sent to {verification.email}.</p>}
         </div>
 
-        <form className="mt-8 space-y-5" onSubmit={register}>
+        <form className="mt-8 space-y-5" onSubmit={register} hidden={Boolean(verification)}>
+          <div>
+            <label className="text-sm font-medium" htmlFor="register-type">Account type</label>
+            <select className={fieldClass} id="register-type" name="userType" defaultValue="" required>
+              <option value="" disabled>Select an account type</option>
+              <option value="player">Player</option>
+              <option value="dm">DM</option>
+            </select>
+          </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <label className="text-sm font-medium" htmlFor="register-first-name">First name</label>
@@ -82,18 +123,27 @@ export function RegisterPage() {
               description={passwordError ? 'register-password-error' : undefined} invalid={passwordError} onChange={() => setPasswordError(false)} />
             {passwordError && <p id="register-password-error" className="mt-2 text-sm text-gold-light" role="alert">Passwords must match.</p>}
           </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="register-type">Account type</label>
-            <select className={fieldClass} id="register-type" name="userType" defaultValue="" required>
-              <option value="" disabled>Select an account type</option>
-              <option value="player">Player</option>
-              <option value="dm">DM</option>
-            </select>
-          </div>
           <button className="min-h-11 w-full cursor-pointer rounded-md bg-gold-light px-4 py-2.5 text-sm font-bold text-night hover:bg-ivory disabled:cursor-wait disabled:opacity-65" type="submit" disabled={submitting}>
-            {submitting ? 'Creating account…' : 'Create account'}
+            {submitting ? 'Sending code…' : 'Send verification code'}
           </button>
         </form>
+        {verification && (
+          <form className="mt-8 space-y-5" onSubmit={verify}>
+            <div>
+              <label className="text-sm font-medium" htmlFor="register-code">Verification code</label>
+              <input autoFocus className={fieldClass} id="register-code" name="code" type="text" inputMode="numeric"
+                autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required />
+            </div>
+            <button className="min-h-11 w-full cursor-pointer rounded-md bg-gold-light px-4 py-2.5 text-sm font-bold text-night hover:bg-ivory disabled:cursor-wait disabled:opacity-65"
+              type="submit" disabled={submitting}>
+              {submitting ? 'Verifying…' : 'Verify and create account'}
+            </button>
+            <button className="mx-auto block cursor-pointer rounded-sm text-sm text-gold-light underline underline-offset-4 hover:text-ivory disabled:opacity-65"
+              type="button" disabled={submitting} onClick={() => { setVerification(null); setMessage('') }}>
+              Back to registration details
+            </button>
+          </form>
+        )}
         <p className="mt-2 text-center text-sm text-gold-light empty:mt-0" role="status">{message}</p>
         <Link className="mt-4 flex min-h-11 items-center justify-center text-sm text-gold-light underline underline-offset-4 hover:text-ivory" to="/">
           Back to log in

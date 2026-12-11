@@ -68,3 +68,18 @@ kept in memory for up to eight hours and end when the API restarts.
 
 This setup is for local development. The Vite production build contains the
 frontend, and the MongoDB connection runs in the separate Node.js API.
+
+## Email verification for registration
+
+Registration creates an account only after the user enters the six-digit code
+sent to their email. In Git-ignored `.env.server`, set `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_FROM`, and the provider's `SMTP_USER` and `SMTP_PASSWORD`
+if authentication is required. Use a sender address approved by your provider,
+then restart the API. Port 465 uses implicit TLS. Other ports require STARTTLS
+for remote hosts. A mail catcher on localhost can be used to test delivery
+without sending external mail.
+
+Codes expire after 10 minutes or five incorrect guesses. To request another
+code, return to the registration details and submit the form again after one
+minute. Unfinished registrations are kept in memory and are cleared when the
+API restarts. Existing accounts can continue to log in.
