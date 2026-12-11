@@ -10,15 +10,12 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "dev:api": "node server/index.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^5.3.1",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "lucide-react": "^1.89.0",
-    "mongodb": "^7.10.0",
-    "nodemailer": "^10.6.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^7.18.7"
