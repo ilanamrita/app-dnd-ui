@@ -1,11 +1,20 @@
-import { LayoutGrid, LogIn } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { LayoutGrid, LogIn, LogOut } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import background from '../assets/images/background.jpg'
 import { BrandMark } from '../components/BrandMark'
 
+export interface SessionContext {
+  status: 'checking' | 'signed-in' | 'signed-out' | 'unavailable'
+  onSignedIn: () => void
+}
+
 export function AppLayout() {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const [status, setStatus] = useState<SessionContext['status']>('checking')
+  const [signingOut, setSigningOut] = useState(false)
+  const [message, setMessage] = useState('')
   const previousPath = useRef(pathname)
   const main = useRef<HTMLElement>(null)
 
@@ -16,6 +25,42 @@ export function AppLayout() {
     window.scrollTo(0, 0)
     main.current?.focus({ preventScroll: true })
   }, [pathname])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    function finishCheck(result: SessionContext['status']) {
+      if (!controller.signal.aborted) {
+        setStatus((current) => current === 'checking' ? result : current)
+      }
+    }
+    async function checkSession() {
+      try {
+        const response = await fetch('/api/session', { signal: controller.signal })
+        if (response.status === 401) finishCheck('signed-out')
+        else if (response.ok && (await response.json()).authenticated === true) finishCheck('signed-in')
+        else finishCheck('unavailable')
+      } catch {
+        finishCheck('unavailable')
+      }
+    }
+    void checkSession()
+    return () => controller.abort()
+  }, [])
+
+  async function signOut() {
+    setSigningOut(true)
+    setMessage('')
+    try {
+      const response = await fetch('/api/logout', { method: 'POST' })
+      if (!response.ok || (await response.json()).authenticated !== false) throw new Error()
+      setStatus('signed-out')
+      await navigate('/', { replace: true })
+    } catch {
+      setMessage('Sign-out is unavailable. Try again shortly.')
+    } finally {
+      setSigningOut(false)
+    }
+  }
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
@@ -36,16 +81,25 @@ export function AppLayout() {
               <LayoutGrid size={15} strokeWidth={1.65} aria-hidden="true" />
               Dashboard
             </NavLink>
-            <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/" end>
-              <LogIn className="hidden sm:block" size={15} strokeWidth={1.65} aria-hidden="true" />
-              Log in
-            </NavLink>
+            {status === 'signed-in' ? (
+              <button className="dashboard-nav flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm"
+                type="button" disabled={signingOut} onClick={signOut}>
+                <LogOut className="hidden sm:block" size={15} strokeWidth={1.65} aria-hidden="true" />
+                {signingOut ? 'Logging out…' : 'Log out'}
+              </button>
+            ) : (
+              <NavLink className="dashboard-nav flex min-h-10 items-center gap-2 rounded-md px-2 py-2 text-xs font-medium sm:px-3.5 sm:text-sm" to="/" end>
+                <LogIn className="hidden sm:block" size={15} strokeWidth={1.65} aria-hidden="true" />
+                Log in
+              </NavLink>
+            )}
           </nav>
         </div>
       </header>
 
       <main className="flex flex-1 flex-col" id="main-content" ref={main} tabIndex={-1}>
-        <Outlet />
+        {message && <p className="px-5 pt-4 text-center text-sm text-muted" role="status">{message}</p>}
+        <Outlet context={{ status, onSignedIn: () => setStatus('signed-in') } satisfies SessionContext} />
       </main>
 
       <footer className="border-t border-gold/14 bg-night/45 px-5 py-5 text-center">

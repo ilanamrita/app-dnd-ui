@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
 import { SectionDivider } from '../components/SectionDivider'
+import type { SessionContext } from '../layouts/AppLayout'
 
 const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-black/30 px-3.5 py-3 text-ivory placeholder:text-muted/75'
 
@@ -12,6 +13,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const navigate = useNavigate()
   const { state } = useLocation()
+  const { onSignedIn } = useOutletContext<SessionContext>()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -26,6 +28,7 @@ export function LoginPage() {
         body: JSON.stringify({ email: data.get('email'), password: data.get('password') }),
       })
       if (response.ok && (await response.json()).authenticated === true) {
+        onSignedIn()
         await navigate('/dashboard', { replace: true })
         return
       }
