@@ -18,11 +18,11 @@ export function App() {
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route element={<SessionGate />}>
           <Route path="dashboard" element={<HomePage />} />
-          {dashboardCards.map(({ route, title, image, icon }) => (
+          {dashboardCards.map(({ route, title, image, icon, userType }) => (
             <Route
               key={route}
               path={route}
-              element={<SectionPage title={title} image={image} icon={icon} />}
+              element={<SectionPage title={title} image={image} icon={icon} userType={userType} />}
             />
           ))}
         </Route>

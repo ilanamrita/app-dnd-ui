@@ -3,14 +3,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import background from '../assets/images/background.jpg'
 import { BrandMark } from '../components/BrandMark'
+import { readSessionProfile } from '../types/session'
+import type { SessionProfile } from '../types/session'
 
 interface Session {
   status: 'checking' | 'signed-in' | 'signed-out' | 'unavailable'
-  firstName?: string
+  profile?: SessionProfile
 }
 
 export interface SessionContext extends Session {
-  onSignedIn: (firstName?: string) => void
+  onSignedIn: (profile: SessionProfile) => void
 }
 
 export function AppLayout() {
@@ -48,8 +50,7 @@ export function AppLayout() {
         if (response.ok) {
           const result = await response.json()
           if (result.authenticated === true) {
-            const firstName = typeof result.firstName === 'string' ? result.firstName : undefined
-            finishCheck({ status: 'signed-in', firstName })
+            finishCheck({ status: 'signed-in', profile: readSessionProfile(result) })
             return
           }
         }
@@ -110,7 +111,7 @@ export function AppLayout() {
 
       <main className="flex flex-1 flex-col" id="main-content" ref={main} tabIndex={-1}>
         {message && <p className="px-5 pt-4 text-center text-sm text-muted" role="status">{message}</p>}
-        <Outlet context={{ ...session, onSignedIn: (firstName) => setSession({ status: 'signed-in', firstName }) } satisfies SessionContext} />
+        <Outlet context={{ ...session, onSignedIn: (profile) => setSession({ status: 'signed-in', profile }) } satisfies SessionContext} />
       </main>
 
       <footer className="border-t border-gold/14 bg-night/45 px-5 py-5 text-center">

@@ -1,15 +1,23 @@
 import { ArrowLeft } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, Navigate, useOutletContext } from 'react-router'
 import { SectionDivider } from '../components/SectionDivider'
+import type { SessionContext } from '../layouts/AppLayout'
+import type { UserType } from '../types/session'
 
 interface SectionPageProps {
   title: string
   image?: string
   icon?: LucideIcon
+  userType?: UserType
 }
 
-export function SectionPage({ title, image, icon: Icon }: SectionPageProps) {
+export function SectionPage({ title, image, icon: Icon, userType }: SectionPageProps) {
+  const { profile } = useOutletContext<SessionContext>()
+  if (userType && userType !== (profile?.userType ?? 'player')) {
+    return <Navigate to="/dashboard" replace />
+  }
+
   return (
     <div className="mx-auto w-full max-w-[76rem] px-6 py-9 sm:px-10 sm:py-12">
       <title>{`${title} | Tales at the Table`}</title>

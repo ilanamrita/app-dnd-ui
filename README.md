@@ -1,6 +1,6 @@
 # Tales at the Table
 
-A Dungeons & Dragons campaign dashboard built with React, TypeScript, Vite, Tailwind CSS, and React Router. The six campaign sections have their own routes and placeholder pages.
+A Dungeons & Dragons campaign dashboard built with React, TypeScript, Vite, Tailwind CSS, and React Router. Dungeon Masters and players have different dashboards. Campaign sections have their own routes and placeholder pages.
 
 ## Run locally
 
@@ -44,7 +44,7 @@ Edit `src/styles/theme.css` to change the colors and font families in the Tailwi
 ## Add a card
 
 1. Add its artwork to `src/assets/images/` and import it in `src/config/dashboard.ts`.
-2. Add an entry to `dashboardCards` with a `title`, an `image`, a unique `route` beginning with `/`, and an optional Lucide `icon`.
+2. Add an entry to `dashboardCards` with a `title`, an `image`, a unique `route` beginning with `/`, and an optional Lucide `icon`. Set `userType` to `dm` or `player` to limit the section to one dashboard, or omit it to share the section.
 3. Visit the dashboard and follow the new card. Both the card and its placeholder route are registered from the same configuration.
 
 The home grid displays one column below 640px, two columns from 640px, and three columns from 1024px. The shared layout is in `src/layouts/`, page views in `src/pages/`, reusable UI in `src/components/`, and shared TypeScript types in `src/types/`.

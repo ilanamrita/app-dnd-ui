@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
 import { SectionDivider } from '../components/SectionDivider'
 import type { SessionContext } from '../layouts/AppLayout'
+import { readSessionProfile } from '../types/session'
 
 const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-black/30 px-3.5 py-3 text-ivory placeholder:text-muted/75'
 
@@ -30,7 +31,7 @@ export function LoginPage() {
       if (response.ok) {
         const result = await response.json()
         if (result.authenticated === true) {
-          onSignedIn(typeof result.firstName === 'string' ? result.firstName : undefined)
+          onSignedIn(readSessionProfile(result))
           await navigate('/dashboard', { replace: true })
           return
         }
