@@ -7,7 +7,8 @@ import { SectionDivider } from '../components/SectionDivider'
 const fieldClass = 'mt-2 w-full rounded-md border border-card-line bg-night px-3.5 py-3 text-ivory placeholder:text-muted/75'
 
 export function RegisterPage() {
-  const [submitting, setSubmitting] = useState(false)
+  const [pending, setPending] = useState<'send' | 'verify' | 'resend' | 'register' | null>(null)
+  const submitting = pending !== null
   const [message, setMessage] = useState('')
   const [passwordError, setPasswordError] = useState(false)
   const [verification, setVerification] = useState<{ id: string; email: string; verified: boolean } | null>(null)
@@ -60,7 +61,7 @@ export function RegisterPage() {
     }
 
     setPasswordError(false)
-    setSubmitting(true)
+    setPending('send')
 
     try {
       const response = await fetch('/api/register/code', {
@@ -83,7 +84,7 @@ export function RegisterPage() {
     } catch {
       setMessage('Registration is unavailable. Try again shortly.')
     } finally {
-      setSubmitting(false)
+      setPending(null)
     }
   }
 
@@ -93,7 +94,7 @@ export function RegisterPage() {
 
     const code = new FormData(event.currentTarget).get('code')
     setMessage('')
-    setSubmitting(true)
+    setPending('verify')
     try {
       const response = await fetch('/api/register/verify', {
         method: 'POST',
@@ -107,19 +108,50 @@ export function RegisterPage() {
         return
       }
       if (response.status === 400) setMessage('That code is incorrect. Check the email and try again.')
-      else if (response.status === 410) setMessage('That code has expired or has too many incorrect attempts. Go back to request a new code.')
+      else if (response.status === 410) setMessage('That code has expired or has too many incorrect attempts. Select Resend code to request a fresh one.')
       else if (response.status === 409) setMessage('An account already uses that email. Return to log in.')
       else setMessage('Verification is unavailable. Try again shortly.')
     } catch {
       setMessage('Verification is unavailable. Try again shortly.')
     } finally {
-      setSubmitting(false)
+      setPending(null)
+    }
+  }
+
+  async function resendCode() {
+    if (!verification || verification.verified || submitting) return
+
+    setMessage('')
+    setPending('resend')
+    try {
+      const response = await fetch('/api/register/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verificationId: verification.id }),
+      })
+      if (response.status === 202) {
+        if (codeRef.current) {
+          codeRef.current.value = ''
+          codeRef.current.focus()
+        }
+        setMessage('A new code was sent. Use the code from the latest email.')
+      } else if (response.status === 429) {
+        setMessage('Wait at least one minute after the last email before requesting another code.')
+      } else if (response.status === 410) {
+        setMessage('This verification request expired. Go back and request a new code.')
+      } else {
+        setMessage('Could not resend the code. Try again shortly.')
+      }
+    } catch {
+      setMessage('Could not resend the code. Try again shortly.')
+    } finally {
+      setPending(null)
     }
   }
 
   async function createAccount(verificationId: string) {
     setMessage('')
-    setSubmitting(true)
+    setPending('register')
 
     try {
       const response = await fetch('/api/register', {
@@ -143,7 +175,7 @@ export function RegisterPage() {
     } catch {
       setMessage('Registration is unavailable. Try again shortly.')
     } finally {
-      setSubmitting(false)
+      setPending(null)
     }
   }
 
@@ -222,7 +254,11 @@ export function RegisterPage() {
               </div>
               <button className="min-h-11 w-full cursor-pointer rounded-md bg-gold-light px-4 py-2.5 text-sm font-bold text-night hover:bg-ivory disabled:cursor-wait disabled:opacity-65"
                 type="submit" disabled={submitting}>
-                {submitting ? 'Verifying…' : 'Verify code'}
+                {pending === 'verify' ? 'Verifying…' : 'Verify code'}
+              </button>
+              <button className="mx-auto block min-h-10 cursor-pointer rounded-sm px-2 text-sm font-semibold text-gold-light underline underline-offset-4 hover:text-ivory disabled:opacity-65"
+                type="button" disabled={submitting} onClick={resendCode}>
+                {pending === 'resend' ? 'Resending…' : 'Resend code'}
               </button>
               <button className="mx-auto block min-h-10 cursor-pointer rounded-sm px-2 text-sm text-gold-light underline underline-offset-4 hover:text-ivory disabled:opacity-65"
                 type="button" disabled={submitting} onClick={() => dialogRef.current?.close()}>
