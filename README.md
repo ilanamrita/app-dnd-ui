@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite and select **Sign in** to open the sign-in form. Successful sign-in opens the campaign dashboard. Start the local API and MongoDB first, as described below. To check types, build for production, and preview the build locally, run:
+Open the local URL printed by Vite to sign in. Start the local API and MongoDB first, as described below. To check types, build for production, and preview the build locally, run:
 
 ```sh
 npm run typecheck
