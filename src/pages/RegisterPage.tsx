@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { NewPasswordField } from '../components/NewPasswordField'
@@ -11,7 +11,28 @@ export function RegisterPage() {
   const [message, setMessage] = useState('')
   const [passwordError, setPasswordError] = useState(false)
   const [verification, setVerification] = useState<{ id: string; email: string } | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialogOpen && dialog && !dialog.open) {
+      dialog.showModal()
+      codeRef.current?.focus()
+    }
+  }, [dialogOpen])
+
+  function openVerification() {
+    setMessage('')
+    setDialogOpen(true)
+  }
+
+  function closeVerification() {
+    setMessage('')
+    setDialogOpen(false)
+  }
 
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -37,6 +58,7 @@ export function RegisterPage() {
       const result = await response.json()
       if (response.status === 202 && typeof result.verificationId === 'string') {
         setVerification({ id: result.verificationId, email: String(fields.email).trim() })
+        openVerification()
         return
       }
       if (response.status === 409) setMessage('An account already uses that email. Log in or use a different email.')
@@ -86,11 +108,10 @@ export function RegisterPage() {
       <section aria-labelledby="register-title" className="w-full rounded-xl border border-card-line bg-night/95 px-6 py-8 shadow-2xl sm:px-10 sm:py-10">
         <div className="text-center">
           <SectionDivider />
-          <h1 id="register-title" className="mt-4 font-display text-5xl leading-none font-semibold sm:text-6xl">{verification ? 'Verify your email' : 'Create an account'}</h1>
-          {verification && <p className="mt-4 break-words text-sm text-muted">Enter the six-digit code sent to {verification.email}.</p>}
+          <h1 id="register-title" className="mt-4 font-display text-5xl leading-none font-semibold sm:text-6xl">Create an account</h1>
         </div>
 
-        <form className="mt-8 space-y-5" onSubmit={register} hidden={Boolean(verification)}>
+        <form className="mt-8 space-y-5" onSubmit={register}>
           <div>
             <label className="text-sm font-medium" htmlFor="register-type">Account type</label>
             <select className={fieldClass} id="register-type" name="userType" defaultValue="" required>
@@ -128,23 +149,39 @@ export function RegisterPage() {
           </button>
         </form>
         {verification && (
-          <form className="mt-8 space-y-5" onSubmit={verify}>
-            <div>
-              <label className="text-sm font-medium" htmlFor="register-code">Verification code</label>
-              <input autoFocus className={fieldClass} id="register-code" name="code" type="text" inputMode="numeric"
-                autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required />
-            </div>
-            <button className="min-h-11 w-full cursor-pointer rounded-md bg-gold-light px-4 py-2.5 text-sm font-bold text-night hover:bg-ivory disabled:cursor-wait disabled:opacity-65"
-              type="submit" disabled={submitting}>
-              {submitting ? 'Verifying…' : 'Verify and create account'}
-            </button>
-            <button className="mx-auto block cursor-pointer rounded-sm text-sm text-gold-light underline underline-offset-4 hover:text-ivory disabled:opacity-65"
-              type="button" disabled={submitting} onClick={() => { setVerification(null); setMessage('') }}>
-              Back to registration details
-            </button>
-          </form>
+          <button className="mx-auto mt-3 block min-h-10 cursor-pointer rounded-sm px-2 text-sm text-gold-light underline underline-offset-4 hover:text-ivory"
+            type="button" onClick={openVerification} disabled={submitting}>
+            Enter verification code
+          </button>
         )}
-        <p className="mt-2 text-center text-sm text-gold-light empty:mt-0" role="status">{message}</p>
+        {verification && dialogOpen && (
+          <dialog ref={dialogRef} aria-labelledby="verification-title" aria-describedby="verification-instructions"
+            className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-card-line bg-night px-6 py-8 text-ivory shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+            onCancel={(event) => { if (submitting) event.preventDefault() }} onClose={closeVerification}>
+            <div className="text-center">
+              <SectionDivider />
+              <h2 className="mt-4 font-display text-4xl leading-none font-semibold" id="verification-title">Verify your email</h2>
+              <p className="mt-4 break-words text-sm text-muted" id="verification-instructions">Enter the six-digit code sent to {verification.email}.</p>
+            </div>
+            <form className="mt-6 space-y-5" onSubmit={verify}>
+              <div>
+                <label className="text-sm font-medium" htmlFor="register-code">Verification code</label>
+                <input ref={codeRef} className={fieldClass} id="register-code" name="code" type="text" inputMode="numeric"
+                  autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required />
+              </div>
+              <button className="min-h-11 w-full cursor-pointer rounded-md bg-gold-light px-4 py-2.5 text-sm font-bold text-night hover:bg-ivory disabled:cursor-wait disabled:opacity-65"
+                type="submit" disabled={submitting}>
+                {submitting ? 'Verifying…' : 'Verify and create account'}
+              </button>
+              <button className="mx-auto block min-h-10 cursor-pointer rounded-sm px-2 text-sm text-gold-light underline underline-offset-4 hover:text-ivory disabled:opacity-65"
+                type="button" disabled={submitting} onClick={() => dialogRef.current?.close()}>
+                Back to registration details
+              </button>
+            </form>
+            <p className="mt-2 text-center text-sm text-gold-light empty:mt-0" role="status">{message}</p>
+          </dialog>
+        )}
+        {!dialogOpen && <p className="mt-2 text-center text-sm text-gold-light empty:mt-0" role="status">{message}</p>}
         <Link className="mt-4 flex min-h-11 items-center justify-center text-sm text-gold-light underline underline-offset-4 hover:text-ivory" to="/">
           Back to log in
         </Link>
