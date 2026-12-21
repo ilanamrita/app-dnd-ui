@@ -7,6 +7,7 @@ import { SectionDivider } from '../components/SectionDivider'
 import { CampaignPicker } from '../features/encounters/CampaignPicker'
 import { CombatantCard } from '../features/encounters/CombatantCard'
 import { EncounterNotes } from '../features/encounters/EncounterNotes'
+import { EncounterWrapUp } from '../features/encounters/EncounterWrapUp'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
 import { advanceTurn, changeCombatant, emptyEncounter, encounterComplete, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
 import { useEncounterSave } from '../features/encounters/useEncounterSave'
@@ -30,7 +31,7 @@ export function EncounterPage() {
 }
 
 function EncounterWorkspace({ storageKey }: { storageKey: string }) {
-  const { encounter, setEncounter, status, retry, reload } = useEncounterSave(storageKey)
+  const { encounter, setEncounter, status, savedRevision, retry, reload } = useEncounterSave(storageKey)
   const [searchParams, setSearchParams] = useSearchParams()
   const campaignId = searchParams.get('campaign')
   const [campaignError, setCampaignError] = useState(false)
@@ -38,7 +39,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const [confirmClear, setConfirmClear] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
   const { combatants, round, turn, campaign } = encounter
-  const showNotes = round > 0 && status !== 'loading' && status !== 'load-error'
   const canLoadCampaign = Boolean(campaignId && !campaign && combatants.length === 0 && status === 'ready')
 
   useEffect(() => {
@@ -67,6 +67,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   }, [campaignId, canLoadCampaign, setEncounter, setSearchParams])
 
   const complete = encounterComplete(encounter)
+  const showNotes = round > 0 && !complete && status !== 'loading' && status !== 'load-error'
   const active = combatants[turn]?.currentHp !== 0 ? combatants[turn] : undefined
   const rotation = [...combatants.slice(turn), ...combatants.slice(0, turn)].filter((combatant) => combatant.currentHp !== 0)
   const next = round > 0 ? nextLivingTurn(encounter) : undefined
@@ -238,10 +239,8 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
             </>
           ) : complete ? (
             <div className="mx-auto mt-6 max-w-2xl space-y-4">
-              <div className="rounded-lg border border-card-line bg-night/90 p-5 text-center" role="status">
-                <h2 className="font-display text-4xl font-semibold">Encounter complete</h2>
-                <p className="mt-2 text-muted">All monsters defeated · Round {round}</p>
-              </div>
+              <EncounterWrapUp encounter={encounter} savedRevision={savedRevision}
+                onNotesChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {confirmClear ? (
                   <>

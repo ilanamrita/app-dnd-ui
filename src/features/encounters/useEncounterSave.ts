@@ -110,6 +110,7 @@ export function useEncounterSave(legacyKey: string) {
     encounter,
     setEncounter,
     status,
+    savedRevision: encounter === saved.current && status === 'ready' ? revision.current : null,
     retry: () => setStatus('ready'),
     reload: () => {
       setStatus('loading')
