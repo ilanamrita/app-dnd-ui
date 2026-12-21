@@ -244,7 +244,9 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                         <p className="mt-1 text-sm text-muted">
                           {combatant.kind === 'player' && <>Player · </>}
                           {combatant.kind === 'player' && combatant.customName?.trim() && <>{defaultLabel(combatant)} · </>}
-                          HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}
+                          HP {combatant.kind === 'player'
+                            ? `${combatant.currentHp ?? '—'} / ${combatant.hp ?? '—'}`
+                            : combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}
                         </p>
                         <label className="mt-3 block text-xs text-muted">Name <span className="opacity-80">(optional)</span>
                           <input className={field + ' mt-1'} type="text" maxLength={100} placeholder={defaultLabel(combatant)}
