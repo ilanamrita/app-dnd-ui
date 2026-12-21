@@ -34,11 +34,15 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const copyCounts = new Map<string, number>()
   for (const { id } of combatants) copyCounts.set(id, (copyCounts.get(id) ?? 0) + 1)
 
-  function combatantLabel(combatant: Combatant) {
+  function defaultLabel(combatant: Combatant) {
     return combatant.copyNumber > 1 || (copyCounts.get(combatant.id) ?? 0) > 1
       ? `${combatant.name} ${combatant.copyNumber}`
       : combatant.name
   }
+  function combatantLabel(combatant: Combatant) {
+    return combatant.customName?.trim() || defaultLabel(combatant)
+  }
+
   const canStart = combatants.length > 0 && combatants.every((combatant) => combatant.initiative !== null)
 
   useEffect(() => {
@@ -62,7 +66,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     setPickerOpen(false)
   }
 
-  function updateCombatant(id: string, changes: Partial<Pick<Combatant, 'initiative' | 'currentHp'>>) {
+  function updateCombatant(id: string, changes: Partial<Pick<Combatant, 'initiative' | 'currentHp' | 'customName'>>) {
     setEncounter((current) => ({
       ...current,
       combatants: current.combatants.map((combatant) => combatant.instanceId === id ? { ...combatant, ...changes } : combatant),
@@ -133,7 +137,15 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                         <button type="button" className="rounded p-1 text-muted hover:text-ivory" aria-label={`Remove ${combatantLabel(combatant)}`}
                           onClick={() => setEncounter((current) => ({ ...current, combatants: current.combatants.filter((item) => item.instanceId !== combatant.instanceId) }))}><X size={18} /></button>
                       </div>
-                      <p className="mt-1 text-sm text-muted">HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}</p>
+                      <p className="mt-1 text-sm text-muted">
+                        {combatant.customName?.trim() && <>{defaultLabel(combatant)} · </>}
+                        HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}
+                      </p>
+                      <label className="mt-3 block text-xs text-muted">Name <span className="opacity-80">(optional)</span>
+                        <input className={field + ' mt-1'} type="text" maxLength={100} placeholder={defaultLabel(combatant)}
+                          aria-label={`Name for ${defaultLabel(combatant)}`} value={combatant.customName ?? ''}
+                          onChange={(event) => updateCombatant(combatant.instanceId, { customName: event.target.value })} />
+                      </label>
                       <div className="mt-3 flex items-end gap-2">
                         <button type="button" className={secondary} onClick={() => updateCombatant(combatant.instanceId, { initiative: rollInitiative(modifier) })}>
                           <BrandMark compact />{modifier == null || modifier === 0 ? 'd20' : `d20 ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`}

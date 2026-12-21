@@ -9,6 +9,7 @@ export interface Monster {
 export interface Combatant extends Monster {
   instanceId: string
   copyNumber: number
+  customName?: string
   initiative: number | null
   currentHp: number | null
 }
