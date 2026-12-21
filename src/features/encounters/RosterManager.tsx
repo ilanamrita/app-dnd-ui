@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { Combatant, Monster } from './encounter'
-import { newCombatant } from './encounter'
+import type { Monster } from './encounter'
 import { combatButton, combatInput } from './combatStyles'
-
-interface PlayerEntryProps {
-  onAdd: (players: Combatant[]) => void
-  onClose: () => void
-}
 
 interface Party {
   id: string
@@ -18,7 +12,7 @@ interface Party {
 const endpoint = '/api/encounters/players'
 const partyEndpoint = '/api/encounters/parties'
 
-export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
+export function RosterManager({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [players, setPlayers] = useState<Monster[]>([])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -130,13 +124,6 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
     }
   }
 
-  function addFromRoster(characters: Monster[]) {
-    onAdd(characters.map((player) => ({
-      ...newCombatant({ ...player, id: 'player:' + player.id }, 1),
-      kind: 'player',
-    })))
-  }
-
   async function saveParty(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = partyName.trim()
@@ -168,7 +155,8 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
 
   async function submitPlayer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const fields = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const fields = new FormData(form)
     const name = String(fields.get('name') ?? '').trim()
     if (!name) return
 
@@ -180,11 +168,6 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
     }
 
     const character = { name, hp: stat('hp'), ac: stat('ac'), initiativeModifier: stat('modifier') }
-    if (!editing && !fields.has('saveToRoster')) {
-      addFromRoster([{ ...character, id: crypto.randomUUID() }])
-      return
-    }
-
     setSaving(true)
     setError('')
     setNotice('')
@@ -196,26 +179,24 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
       })
       if (!response.ok) throw new Error('Could not save player')
       const player: Monster = await response.json()
-      if (!editing) {
-        addFromRoster([player])
-        return
-      }
-      setPlayers((current) => current.map((entry) => entry.id === player.id ? player : entry)
-        .sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })))
-      setEditing(null)
-      setNotice(`${player.name} updated.`)
+      setPlayers((current) => (editing
+        ? current.map((entry) => entry.id === player.id ? player : entry)
+        : [...current, player]).sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })))
+      if (editing) setEditing(null)
+      else form.reset()
+      setNotice(`${player.name} ${editing ? 'updated' : 'saved'}.`)
     } catch {
       setError(editing ? 'Couldn’t update this character. Try again.'
-        : 'Couldn’t save this character. Try again, or uncheck Save to roster to add them once.')
+        : 'Couldn’t save this character. Try again.')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <dialog ref={dialog} onClose={onClose} onCancel={(event) => { if (saving) event.preventDefault() }} aria-labelledby="add-player-title"
+    <dialog ref={dialog} onClose={onClose} onCancel={(event) => { if (saving) event.preventDefault() }} aria-labelledby="manage-roster-title"
       className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-card-line bg-night p-5 text-ivory shadow-2xl backdrop:bg-black/75 sm:p-8">
-      <h2 id="add-player-title" className="font-display text-4xl font-semibold">Add player</h2>
+      <h2 id="manage-roster-title" className="font-display text-4xl font-semibold">Manage roster</h2>
       <section className="mt-4 border-b border-card-line/60 pb-4" aria-labelledby="saved-parties-title">
         <h3 id="saved-parties-title" className="text-sm font-semibold text-gold-light">Saved parties</h3>
         {partyStatus === 'loading' && <p className="mt-2 text-sm text-muted" role="status">Loading parties…</p>}
@@ -236,8 +217,6 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
                     </p>}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={combatButton} aria-label={`Add party ${party.name}`}
-                      disabled={saving || members.length === 0} onClick={() => addFromRoster(members)}>Add party</button>
                     <button type="button" className={combatButton} aria-label={`Edit party ${party.name}`}
                       disabled={saving || rosterStatus !== 'ready'} onClick={() => editParty(party)}>Edit</button>
                     <button type="button" className={combatButton} aria-label={`Delete party ${party.name}`}
@@ -286,8 +265,6 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
                 </span>
               </label>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={combatButton} aria-label={`Add ${player.name}`} disabled={saving}
-                  onClick={() => addFromRoster([player])}>Add</button>
                 <button type="button" className={combatButton} aria-label={`Edit ${player.name}`} disabled={saving}
                   onClick={() => edit(player)}>Edit</button>
                 <button type="button" className={combatButton} aria-label={`Delete ${player.name}`} disabled={saving}
@@ -296,12 +273,6 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
             </li>
           ))}
         </ul>}
-        {players.length > 0 && (
-          <button type="button" className={combatButton + ' mt-3'} disabled={saving || selected.length === 0}
-            onClick={() => addFromRoster(selected)}>
-            Add selected{selected.length > 0 && ` (${selected.length})`}
-          </button>
-        )}
         {(selected.length > 0 || editingParty) && partyStatus === 'ready' && (
           <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={saveParty}>
             {editingParty && <p className="w-full text-sm text-gold-light">Editing {editingParty.name}. Use the roster checkboxes to change its members.</p>}
@@ -343,16 +314,13 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
           <label className="grid gap-1 text-sm text-muted">Initiative modifier
             <input name="modifier" defaultValue={editing?.initiativeModifier ?? ''} type="number" step="1" className={combatInput + ' w-full'} />
           </label>
-          {!editing && <label className="flex items-center gap-2 text-sm text-muted">
-            <input name="saveToRoster" type="checkbox" defaultChecked className="size-4 accent-gold-light" />Save to roster
-          </label>}
         </fieldset>
         <div className="flex justify-end gap-3">
           <button type="button" className={combatButton} disabled={saving} onClick={() => {
             if (editing) { setEditing(null); setError('') }
             else dialog.current?.close()
-          }}>{editing ? 'Cancel edit' : 'Cancel'}</button>
-          <button type="submit" disabled={saving} className="rounded-md bg-gold-light px-4 py-2 text-sm font-bold text-night hover:bg-ivory disabled:opacity-60">{saving ? 'Saving…' : editing ? 'Save changes' : 'Add player'}</button>
+          }}>{editing ? 'Cancel edit' : 'Close'}</button>
+          <button type="submit" disabled={saving} className="rounded-md bg-gold-light px-4 py-2 text-sm font-bold text-night hover:bg-ivory disabled:opacity-60">{saving ? 'Saving…' : editing ? 'Save changes' : 'Save character'}</button>
         </div>
       </form>
     </dialog>

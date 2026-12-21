@@ -5,6 +5,7 @@ import { Link, useOutletContext } from 'react-router'
 import createImage from '../assets/images/timeline.jpg'
 import { SectionDivider } from '../components/SectionDivider'
 import { CatalogForm } from '../features/create/CatalogForm'
+import { RosterManager } from '../features/encounters/RosterManager'
 import { combatButton, combatInput } from '../features/encounters/combatStyles'
 import type { Campaign } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
@@ -82,6 +83,10 @@ function CampaignWorkspace() {
   const [message, setMessage] = useState('')
   const [invites, setInvites] = useState<Record<string, string>>({})
   const [inviting, setInviting] = useState<string | null>(null)
+  const [rosterOpen, setRosterOpen] = useState(false)
+  const [rosterVersion, setRosterVersion] = useState(0)
+  const [campaignToDelete, setCampaignToDelete] = useState<Campaign | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -101,7 +106,7 @@ function CampaignWorkspace() {
     }
     void load()
     return () => controller.abort()
-  }, [])
+  }, [rosterVersion])
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -149,6 +154,22 @@ function CampaignWorkspace() {
     }
   }
 
+  async function deleteCampaign(campaign: Campaign) {
+    setDeleting(true)
+    setMessage('')
+    try {
+      const response = await fetch('/api/campaigns/' + encodeURIComponent(campaign.id), { method: 'DELETE' })
+      if (!response.ok && response.status !== 404) throw new Error('Could not delete campaign')
+      setCampaigns((current) => current.filter((entry) => entry.id !== campaign.id))
+      setCampaignToDelete(null)
+      setMessage(campaign.name + ' deleted.')
+    } catch {
+      setMessage('Couldn’t delete the campaign. Try again.')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
     <>
         {status === 'loading' && <p className="mt-4 text-center text-muted" role="status">Loading campaigns…</p>}
@@ -157,6 +178,9 @@ function CampaignWorkspace() {
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <section aria-labelledby="campaign-create-title" className="rounded-lg border border-card-line p-4">
               <h2 className="font-display text-3xl font-semibold" id="campaign-create-title">Create campaign</h2>
+              <button type="button" className={combatButton + ' mt-3'} aria-haspopup="dialog" onClick={() => setRosterOpen(true)}>Manage roster</button>
+              {rosterOpen && <RosterManager onClose={() => { setRosterOpen(false); setRosterVersion((version) => version + 1) }} />}
+
                 <form className="mt-3 grid gap-3" onSubmit={create}>
                   <fieldset className="grid gap-3" disabled={saving}>
                     <label className="grid gap-1 text-sm text-muted">Campaign name
@@ -188,7 +212,19 @@ function CampaignWorkspace() {
                         aria-label={`Invite players to ${campaign.name}`} onClick={() => void showInvite(campaign)}>
                         {inviting === campaign.id ? 'Loading code…' : 'Invite players'}
                       </button>
+                      <button type="button" className={combatButton} aria-label={`Delete campaign ${campaign.name}`} disabled={deleting}
+                        onClick={() => { setCampaignToDelete(campaign); setMessage('') }}>Delete</button>
+
                     </div>
+                    {campaignToDelete?.id === campaign.id && (
+                      <div className="w-full space-y-2 rounded-md border border-card-line p-2 text-sm">
+                        <p>Delete {campaign.name}?</p>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" className={combatButton} disabled={deleting} onClick={() => setCampaignToDelete(null)}>Keep campaign</button>
+                          <button type="button" className={combatButton} disabled={deleting} onClick={() => void deleteCampaign(campaign)}>Confirm campaign deletion</button>
+                        </div>
+                      </div>
+                    )}
                     {invites[campaign.id] && (
                       <label className="grid w-full gap-1 text-sm text-muted">Share this invite code with your players
                         <input readOnly className={combatInput + ' w-full font-mono text-xs'} aria-label={`Invite code for ${campaign.name}`}

@@ -135,11 +135,16 @@ export type CombatantChanges = Partial<Pick<Combatant,
   'initiative' | 'currentHp' | 'customName' | 'tempHp' | 'hp' | 'ac' | 'conditions' | 'spellSlots'
 >>
 
+export function encounterComplete(encounter: Encounter): boolean {
+  const monsters = encounter.combatants.filter((combatant) => combatant.kind !== 'player')
+  return encounter.round > 0 && monsters.length > 0 && monsters.every((monster) => monster.currentHp === 0)
+}
+
 export function changeCombatant(encounter: Encounter, id: string, changes: CombatantChanges): Encounter {
   const combatants = encounter.combatants.map((combatant) =>
     combatant.instanceId === id ? { ...combatant, ...changes } : combatant)
   const updated = { ...encounter, combatants }
-  if (encounter.round === 0 || combatants[encounter.turn]?.currentHp !== 0) return updated
+  if (encounter.round === 0 || combatants[encounter.turn]?.currentHp !== 0 || encounterComplete(updated)) return updated
 
   if (encounter.combatants[encounter.turn]?.currentHp !== 0) return advanceTurn(updated)
   return { ...updated, turn: nextLivingTurn(updated) ?? encounter.turn }

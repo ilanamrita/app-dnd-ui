@@ -8,8 +8,7 @@ import { CampaignPicker } from '../features/encounters/CampaignPicker'
 import { CombatantCard } from '../features/encounters/CombatantCard'
 import { EncounterNotes } from '../features/encounters/EncounterNotes'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
-import { PlayerEntry } from '../features/encounters/PlayerEntry'
-import { advanceTurn, changeCombatant, emptyEncounter, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
+import { advanceTurn, changeCombatant, emptyEncounter, encounterComplete, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
 import { useEncounterSave } from '../features/encounters/useEncounterSave'
 import type { Campaign, Combatant, CombatantChanges, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
@@ -36,7 +35,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const campaignId = searchParams.get('campaign')
   const [campaignError, setCampaignError] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [playerEntryOpen, setPlayerEntryOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const { combatants, round, turn, campaign } = encounter
   const canLoadCampaign = Boolean(campaignId && !campaign && combatants.length === 0 && status === 'ready')
@@ -66,6 +64,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     return () => controller.abort()
   }, [campaignId, canLoadCampaign, setEncounter, setSearchParams])
 
+  const complete = encounterComplete(encounter)
   const active = combatants[turn]?.currentHp !== 0 ? combatants[turn] : undefined
   const rotation = [...combatants.slice(turn), ...combatants.slice(0, turn)].filter((combatant) => combatant.currentHp !== 0)
   const next = round > 0 ? nextLivingTurn(encounter) : undefined
@@ -95,19 +94,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
       return { ...current, combatants: [...current.combatants, ...additions] }
     })
     setPickerOpen(false)
-  }
-
-  function addPlayers(players: Combatant[]) {
-    setEncounter((current) => {
-      const numbers = highestCopyNumbers(current.combatants)
-      const additions = players.map((player) => {
-        const copyNumber = (numbers.get(player.id) ?? 0) + 1
-        numbers.set(player.id, copyNumber)
-        return { ...player, copyNumber }
-      })
-      return { ...current, combatants: [...current.combatants, ...additions] }
-    })
-    setPlayerEntryOpen(false)
   }
 
   function updateCombatant(id: string, changes: CombatantChanges) {
@@ -174,15 +160,10 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               }} />
             )}
             <button type="button" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}
-              className="encounter-chest mx-auto mt-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">
+              className="encounter-chest mx-auto my-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">
               <span className="encounter-chest-art" aria-hidden="true"><LockKeyhole size={28} /></span>
               <span className={secondary}>Select combatants</span>
             </button>
-            <div className="mb-8 mt-3 flex justify-center">
-              <button type="button" className={secondary} aria-haspopup="dialog" onClick={() => setPlayerEntryOpen(true)}>
-                <UserRound size={16} aria-hidden="true" />Add player
-              </button>
-            </div>
             {combatants.length === 0 ? (
               <div className="grid grid-cols-5 gap-2 sm:gap-4" aria-hidden="true">
                 {Array.from({ length: 5 }, (_, index) => <span key={index} className="grid h-16 place-items-center rounded-lg border border-dashed border-card-line/70 bg-night/60 text-gold/45 sm:h-24"><Plus size={20} /></span>)}
@@ -248,6 +229,23 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               <button type="button" className={primary} disabled={!canStart} onClick={start}>Start</button>
             </div>
           </>
+        ) : complete ? (
+          <div className="mx-auto mt-6 max-w-2xl space-y-4">
+            <div className="rounded-lg border border-card-line bg-night/90 p-5 text-center" role="status">
+              <h2 className="font-display text-4xl font-semibold">Encounter complete</h2>
+              <p className="mt-2 text-muted">All monsters defeated · Round {round}</p>
+            </div>
+            <EncounterNotes notes={encounter.notes ?? []} onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {confirmClear ? (
+                <>
+                  <p className="text-sm text-muted">Clear this encounter and its notes?</p>
+                  <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep encounter</button>
+                  <button type="button" className={primary} onClick={clearEncounter}>Clear encounter</button>
+                </>
+              ) : <button type="button" className={primary} onClick={() => setConfirmClear(true)}>New encounter</button>}
+            </div>
+          </div>
         ) : (
           <>
             <div className="mt-6 grid items-start gap-4 lg:grid-cols-[9.5rem_minmax(0,1fr)_14rem] xl:grid-cols-[11rem_minmax(0,1fr)_16rem]">
@@ -291,7 +289,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           </>
         )}
       </section>
-      {playerEntryOpen && <PlayerEntry onAdd={addPlayers} onClose={() => setPlayerEntryOpen(false)} />}
       {pickerOpen && <MonsterPicker onAdd={addMonsters} onClose={() => setPickerOpen(false)} />}
     </div>
   )
