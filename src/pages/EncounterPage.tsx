@@ -27,7 +27,7 @@ export function EncounterPage() {
 function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const [encounter, setEncounter] = useState(() => loadEncounter(storageKey))
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
   const [storageError, setStorageError] = useState(false)
   const { combatants, round, turn } = encounter
   const active = combatants[turn]
@@ -79,11 +79,17 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
 
   function start() {
     if (!canStart) return
+    setConfirmClear(false)
     setEncounter({
       combatants: [...combatants].sort((left, right) => (right.initiative ?? 0) - (left.initiative ?? 0)),
       round: 1,
       turn: 0,
     })
+  }
+
+  function clearEncounter() {
+    setConfirmClear(false)
+    setEncounter(emptyEncounter)
   }
 
   function nextTurn() {
@@ -146,6 +152,16 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               </ul>
             )}
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+              {combatants.length > 0 && (
+                confirmClear ? (
+                  <div className="mr-auto flex flex-wrap items-center gap-2">
+                    <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep monsters</button>
+                    <button type="button" className={secondary} onClick={clearEncounter}>Confirm removal</button>
+                  </div>
+                ) : (
+                  <button type="button" className={secondary + ' mr-auto'} onClick={() => setConfirmClear(true)}>Remove All</button>
+                )
+              )}
               {!canStart && <p className="text-sm text-muted">{combatants.length ? 'Set initiative for every combatant to start.' : 'Select at least one monster to start.'}</p>}
               {combatants.length > 0 && (
                 <button type="button" className={secondary} onClick={rollAllInitiative}>
@@ -183,13 +199,13 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               ))}
             </ol>
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-              {confirmEnd ? (
+              {confirmClear ? (
                 <>
                   <p className="text-sm text-muted">Clear this encounter and its progress?</p>
-                  <button type="button" className={secondary} onClick={() => setConfirmEnd(false)}>Keep encounter</button>
-                  <button type="button" className={primary} onClick={() => { setConfirmEnd(false); setEncounter(emptyEncounter) }}>Clear encounter</button>
+                  <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep encounter</button>
+                  <button type="button" className={primary} onClick={clearEncounter}>Clear encounter</button>
                 </>
-              ) : <button type="button" className={secondary} onClick={() => setConfirmEnd(true)}>End encounter</button>}
+              ) : <button type="button" className={secondary} onClick={() => setConfirmClear(true)}>End encounter</button>}
             </div>
           </>
         )}
