@@ -1,9 +1,10 @@
 import { ArrowLeft, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent, KeyboardEvent } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import createImage from '../assets/images/timeline.jpg'
 import { SectionDivider } from '../components/SectionDivider'
+import { CatalogForm } from '../features/create/CatalogForm'
 import { combatButton, combatInput } from '../features/encounters/combatStyles'
 import type { Campaign } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
@@ -17,7 +18,60 @@ interface SavedParty {
 export function CampaignPage() {
   const { profile } = useOutletContext<SessionContext>()
   if (profile?.userType !== 'dm') return <SectionPage title="Create" image={createImage} icon={Plus} />
-  return <CampaignWorkspace />
+  return <CreateWorkspace />
+}
+
+const tabs = [
+  { id: 'campaign', label: 'Campaign' },
+  { id: 'monster', label: 'Monster' },
+  { id: 'item', label: 'Item' },
+  { id: 'npc', label: 'NPC' },
+] as const
+
+function CreateWorkspace() {
+  const [active, setActive] = useState<(typeof tabs)[number]['id']>('campaign')
+  const buttons = useRef<Array<HTMLButtonElement | null>>([])
+
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next: number
+    switch (event.key) {
+      case 'ArrowRight': next = (index + 1) % tabs.length; break
+      case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break
+      case 'Home': next = 0; break
+      case 'End': next = tabs.length - 1; break
+      default: return
+    }
+    event.preventDefault()
+    setActive(tabs[next].id)
+    buttons.current[next]?.focus()
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[70rem] px-4 py-7 sm:px-10 sm:py-10">
+      <title>Create | Tales at the Table</title>
+      <Link className={combatButton} to="/dashboard"><ArrowLeft size={16} aria-hidden="true" />Back to dashboard</Link>
+      <div className="mt-5 rounded-xl border border-card-line bg-night/90 p-4 sm:p-8">
+        <SectionDivider />
+        <h1 className="mt-3 text-center font-display text-5xl font-semibold sm:text-7xl">Create</h1>
+        <div role="tablist" aria-label="Create an entry" className="mt-6 grid grid-cols-4 gap-1 border-b border-card-line sm:gap-3">
+          {tabs.map(({ id, label }, index) => (
+            <button key={id} ref={(button) => { buttons.current[index] = button }}
+              type="button" role="tab" id={`create-tab-${id}`} aria-controls={`create-panel-${id}`}
+              aria-selected={active === id} tabIndex={active === id ? 0 : -1}
+              className="min-h-11 cursor-pointer rounded-t-md border-b-2 border-transparent px-1 text-sm font-semibold text-muted hover:text-ivory aria-selected:border-gold-light aria-selected:bg-gold/10 aria-selected:text-gold-light sm:px-3"
+              onClick={() => setActive(id)} onKeyDown={(event) => moveTab(event, index)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {tabs.map(({ id, label }) => (
+          <div key={id} role="tabpanel" id={`create-panel-${id}`} aria-labelledby={`create-tab-${id}`} hidden={active !== id}>
+            {id === 'campaign' ? <CampaignWorkspace /> : <CatalogForm kind={id} label={label} />}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 function CampaignWorkspace() {
@@ -96,12 +150,7 @@ function CampaignWorkspace() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[70rem] px-4 py-7 sm:px-10 sm:py-10">
-      <title>Campaigns | Tales at the Table</title>
-      <Link className={combatButton} to="/dashboard"><ArrowLeft size={16} aria-hidden="true" />Back to dashboard</Link>
-      <div className="mt-5 rounded-xl border border-card-line bg-night/90 p-5 sm:p-8">
-        <SectionDivider />
-        <h1 className="mt-3 text-center font-display text-5xl font-semibold sm:text-7xl">Campaigns</h1>
+    <>
         {status === 'loading' && <p className="mt-4 text-center text-muted" role="status">Loading campaigns…</p>}
         {status === 'error' && <p className="mt-4 text-center text-muted" role="alert">Couldn’t load campaigns. Refresh to try again.</p>}
         {status === 'ready' && (
@@ -154,7 +203,6 @@ function CampaignWorkspace() {
             </section>
           </div>
         )}
-      </div>
-    </div>
+    </>
   )
 }
