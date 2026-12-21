@@ -69,3 +69,7 @@ export function newCombatant(monster: Monster, copyNumber: number): Combatant {
     currentHp: monster.hp,
   }
 }
+
+export function rollInitiative(modifier: Monster['initiativeModifier']): number {
+  return Math.floor(Math.random() * 20) + 1 + (modifier ?? 0)
+}

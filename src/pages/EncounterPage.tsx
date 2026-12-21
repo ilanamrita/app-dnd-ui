@@ -5,7 +5,7 @@ import encounterImage from '../assets/images/encounter-tracker.jpg'
 import { BrandMark } from '../components/BrandMark'
 import { SectionDivider } from '../components/SectionDivider'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
-import { emptyEncounter, highestCopyNumbers, loadEncounter, newCombatant } from '../features/encounters/encounter'
+import { emptyEncounter, highestCopyNumbers, loadEncounter, newCombatant, rollInitiative } from '../features/encounters/encounter'
 import type { Combatant, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
 import '../styles/encounter.css'
@@ -69,6 +69,14 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     }))
   }
 
+  function rollAllInitiative() {
+    const rolled = combatants.map((combatant) => ({
+      ...combatant,
+      initiative: rollInitiative(combatant.initiativeModifier),
+    }))
+    setEncounter({ ...encounter, combatants: rolled })
+  }
+
   function start() {
     if (!canStart) return
     setEncounter({
@@ -121,7 +129,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                       </div>
                       <p className="mt-1 text-sm text-muted">HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}</p>
                       <div className="mt-3 flex items-end gap-2">
-                        <button type="button" className={secondary} onClick={() => updateCombatant(combatant.instanceId, { initiative: Math.floor(Math.random() * 20) + 1 + (modifier ?? 0) })}>
+                        <button type="button" className={secondary} onClick={() => updateCombatant(combatant.instanceId, { initiative: rollInitiative(modifier) })}>
                           <BrandMark compact />{modifier == null || modifier === 0 ? 'd20' : `d20 ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`}
                         </button>
                         <label className="min-w-0 flex-1 text-xs text-muted">Initiative
@@ -139,6 +147,11 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
             )}
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
               {!canStart && <p className="text-sm text-muted">{combatants.length ? 'Set initiative for every combatant to start.' : 'Select at least one monster to start.'}</p>}
+              {combatants.length > 0 && (
+                <button type="button" className={secondary} onClick={rollAllInitiative}>
+                  <BrandMark compact />Roll All Initiative
+                </button>
+              )}
               <button type="button" className={primary} disabled={!canStart} onClick={start}>Start</button>
             </div>
           </>
