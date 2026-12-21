@@ -180,9 +180,12 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                         <button type="button" className="rounded p-1 text-muted hover:text-ivory" aria-label={`Remove ${combatantLabel(combatant)}`}
                           onClick={() => setEncounter((current) => ({ ...current, combatants: current.combatants.filter((item) => item.instanceId !== combatant.instanceId) }))}><X size={18} /></button>
                       </div>
+                      {combatant.kind !== 'player' && combatant.customName?.trim() && (
+                        <p className="mt-1 text-xs text-gold-light">{combatant.name}</p>
+                      )}
                       <p className="mt-1 text-sm text-muted">
                         {combatant.kind === 'player' && <>Player · </>}
-                        {combatant.customName?.trim() && <>{defaultLabel(combatant)} · </>}
+                        {combatant.kind === 'player' && combatant.customName?.trim() && <>{defaultLabel(combatant)} · </>}
                         HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}
                       </p>
                       <label className="mt-3 block text-xs text-muted">Name <span className="opacity-80">(optional)</span>
@@ -248,7 +251,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           </div>
         ) : (
           <>
-            <div className="mt-6 grid items-start gap-4 lg:grid-cols-[9.5rem_minmax(0,1fr)_14rem] xl:grid-cols-[11rem_minmax(0,1fr)_16rem]">
+            <div className="mt-6 grid items-start gap-4 lg:grid-cols-[9.5rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)]">
               <aside aria-labelledby="initiative-title" className="min-w-0 rounded-lg border border-card-line bg-night/90 p-3">
                 <h2 id="initiative-title" className="font-display text-3xl font-semibold">Initiative</h2>
                 <ol aria-label="Initiative order" className="mt-3 space-y-2">
@@ -256,7 +259,12 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                     <li key={combatant.instanceId} aria-current={active?.instanceId === combatant.instanceId ? 'step' : undefined}
                       className="flex min-w-0 items-center gap-2 rounded-md border border-card-line px-2 py-1.5 text-sm aria-[current=step]:border-gold-light aria-[current=step]:bg-gold/15">
                       <span className="shrink-0 font-semibold text-gold-light">{combatant.initiative}</span>
-                      <span className="min-w-0 [overflow-wrap:anywhere]">{combatantLabel(combatant)}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        {combatantLabel(combatant)}
+                        {combatant.kind !== 'player' && combatant.customName?.trim() && (
+                          <span className="block text-xs text-muted">{combatant.name}</span>
+                        )}
+                      </span>
                     </li>
                   ))}
                 </ol>
@@ -275,9 +283,9 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                     active={active?.instanceId === combatant.instanceId} onChange={(changes) => updateCombatant(combatant.instanceId, changes)} />
                 ))}
               </div>
-              <EncounterNotes notes={encounter.notes ?? []} onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+              <EncounterNotes notes={encounter.notes ?? []} onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
               {confirmClear ? (
                 <>
                   <p className="text-sm text-muted">Clear this encounter and its progress?</p>
