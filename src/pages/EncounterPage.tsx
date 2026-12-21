@@ -4,7 +4,7 @@ import { Link, Navigate, useOutletContext } from 'react-router'
 import encounterImage from '../assets/images/encounter-tracker.jpg'
 import { SectionDivider } from '../components/SectionDivider'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
-import { emptyEncounter, loadEncounter, newCombatant } from '../features/encounters/encounter'
+import { emptyEncounter, highestCopyNumbers, loadEncounter, newCombatant } from '../features/encounters/encounter'
 import type { Combatant, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
 import '../styles/encounter.css'
@@ -30,6 +30,14 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const [storageError, setStorageError] = useState(false)
   const { combatants, round, turn } = encounter
   const active = combatants[turn]
+  const copyCounts = new Map<string, number>()
+  for (const { id } of combatants) copyCounts.set(id, (copyCounts.get(id) ?? 0) + 1)
+
+  function combatantLabel(combatant: Combatant) {
+    return combatant.copyNumber > 1 || (copyCounts.get(combatant.id) ?? 0) > 1
+      ? `${combatant.name} ${combatant.copyNumber}`
+      : combatant.name
+  }
   const canStart = combatants.length > 0 && combatants.every((combatant) => combatant.initiative !== null)
 
   useEffect(() => {
@@ -41,8 +49,15 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   }, [encounter, storageKey])
 
   function addMonsters(monsters: Monster[]) {
-    const additions = monsters.map(newCombatant)
-    setEncounter((current) => ({ ...current, combatants: [...current.combatants, ...additions] }))
+    setEncounter((current) => {
+      const numbers = highestCopyNumbers(current.combatants)
+      const additions = monsters.map((monster) => {
+        const copyNumber = (numbers.get(monster.id) ?? 0) + 1
+        numbers.set(monster.id, copyNumber)
+        return newCombatant(monster, copyNumber)
+      })
+      return { ...current, combatants: [...current.combatants, ...additions] }
+    })
     setPickerOpen(false)
   }
 
@@ -99,8 +114,8 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                   return (
                     <li key={combatant.instanceId} className="rounded-lg border border-card-line bg-night/90 p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className="flex min-w-0 items-center gap-2 break-words font-display text-2xl font-semibold"><Swords size={18} className="shrink-0 text-gold-light" aria-hidden="true" />{combatant.name}</h2>
-                        <button type="button" className="rounded p-1 text-muted hover:text-ivory" aria-label={`Remove ${combatant.name}`}
+                        <h2 className="flex min-w-0 items-center gap-2 break-words font-display text-2xl font-semibold"><Swords size={18} className="shrink-0 text-gold-light" aria-hidden="true" />{combatantLabel(combatant)}</h2>
+                        <button type="button" className="rounded p-1 text-muted hover:text-ivory" aria-label={`Remove ${combatantLabel(combatant)}`}
                           onClick={() => setEncounter((current) => ({ ...current, combatants: current.combatants.filter((item) => item.instanceId !== combatant.instanceId) }))}><X size={18} /></button>
                       </div>
                       <p className="mt-1 text-sm text-muted">HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}</p>
@@ -109,7 +124,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                           <Dice5 size={18} aria-hidden="true" />{modifier == null || modifier === 0 ? 'd20' : `d20 ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`}
                         </button>
                         <label className="min-w-0 flex-1 text-xs text-muted">Initiative
-                          <input className={field + ' mt-1'} type="number" step="1" value={combatant.initiative ?? ''}
+                          <input className={field + ' mt-1'} type="number" step="1" aria-label={`Initiative for ${combatantLabel(combatant)}`} value={combatant.initiative ?? ''}
                             onChange={(event) => {
                               const value = event.target.valueAsNumber
                               updateCombatant(combatant.instanceId, { initiative: Number.isSafeInteger(value) ? value : null })
@@ -131,7 +146,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
             <div className="my-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-card-line bg-night/90 p-4">
               <div role="status">
                 <p className="text-sm text-gold-light">Round {round}</p>
-                <h2 className="font-display text-3xl font-semibold">{active.name}’s turn</h2>
+                <h2 className="font-display text-3xl font-semibold">{combatantLabel(active)}’s turn</h2>
               </div>
               <button type="button" className={primary} onClick={nextTurn}>Next turn <ArrowRight size={16} aria-hidden="true" /></button>
             </div>
@@ -140,10 +155,10 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                 <li key={combatant.instanceId} aria-current={index === turn ? 'step' : undefined}
                   className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3 ${index === turn ? 'border-gold-light bg-gold/15' : 'border-card-line bg-night/90'}`}>
                   <span className="min-w-8 text-center font-semibold text-gold-light" aria-label={`Initiative ${combatant.initiative}`}>{combatant.initiative}</span>
-                  <span className="min-w-28 flex-1 break-words font-display text-2xl font-semibold">{combatant.name}</span>
+                  <span className="min-w-28 flex-1 break-words font-display text-2xl font-semibold">{combatantLabel(combatant)}</span>
                   <span className="text-sm text-muted">AC {combatant.ac ?? '—'}</span>
                   <label className="flex items-center gap-2 text-sm text-muted">HP
-                    <input className={field + ' w-20'} type="number" min="0" step="1" aria-label={`Current HP for ${combatant.name}`} value={combatant.currentHp ?? ''}
+                    <input className={field + ' w-20'} type="number" min="0" step="1" aria-label={`Current HP for ${combatantLabel(combatant)}`} value={combatant.currentHp ?? ''}
                       onChange={(event) => {
                         const value = event.target.valueAsNumber
                         updateCombatant(combatant.instanceId, { currentHp: Number.isSafeInteger(value) ? Math.max(0, value) : null })
