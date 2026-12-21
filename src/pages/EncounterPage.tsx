@@ -84,7 +84,8 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
 
   const damageSources = round > 0 ? combatants.map((card) => ({ id: card.instanceId, label: combatantLabel(card) })) : []
   const hasMonster = combatants.some((combatant) => combatant.kind !== 'player')
-  const canStart = hasMonster && combatants.every((combatant) => combatant.initiative !== null)
+  const needsPlayer = Boolean(campaign) && !combatants.some((combatant) => combatant.kind === 'player')
+  const canStart = hasMonster && !needsPlayer && combatants.every((combatant) => combatant.initiative !== null)
 
   function addMonsters(monsters: Monster[]) {
     setEncounter((current) => {
@@ -291,8 +292,10 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                     <button type="button" className={secondary + ' mr-auto'} onClick={() => setConfirmClear(true)}>Remove All</button>
                   )
                 )}
-                {!canStart && <p className="text-sm text-muted">{hasMonster ? 'Set initiative for every combatant to start.' : 'Add at least one monster to start.'}</p>}
-                {campaign && round === 0 && <p className="text-sm text-muted">Enter player initiative manually before starting.</p>}
+                {needsPlayer && <p className="text-sm text-muted">Add at least one player to the campaign before starting.</p>}
+                {!hasMonster && <p className="text-sm text-muted">Add at least one monster to start.</p>}
+                {hasMonster && !needsPlayer && !canStart && <p className="text-sm text-muted">Set initiative for every combatant to start.</p>}
+                {campaign && !needsPlayer && round === 0 && <p className="text-sm text-muted">Enter player initiative manually before starting.</p>}
                 {campaign && round === 0 && !combatants.length && <button type="button" className={secondary} onClick={clearEncounter}>Clear campaign setup</button>}
                 {combatants.some((combatant) => !campaign || combatant.kind !== 'player') && (
                   <button type="button" className={secondary} onClick={rollAllInitiative}>
