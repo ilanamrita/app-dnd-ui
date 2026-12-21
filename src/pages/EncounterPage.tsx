@@ -165,6 +165,10 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     setEncounter({ ...encounter, combatants: ordered, round: 1, turn: Math.max(0, ordered.findIndex((combatant) => combatant.currentHp !== 0)) })
   }
 
+  function updateEncounterName(name: string) {
+    setEncounter((current) => ({ ...current, name }))
+  }
+
   function prepareNextEncounter() {
     setConfirmClear(false)
     setNotesOpen(false)
@@ -217,6 +221,11 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                   setSearchParams({ campaign: id }, { replace: true })
                 }} />
               )}
+              <label className="mx-auto mt-6 grid max-w-sm gap-1 text-sm text-muted">
+                <span>Encounter name <span className="text-xs">(optional)</span></span>
+                <input className={field} maxLength={100} placeholder="Ambush at the old bridge" value={encounter.name ?? ''}
+                  onChange={(event) => updateEncounterName(event.target.value)} />
+              </label>
               <button type="button" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}
                 className="encounter-chest mx-auto my-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">
                 <span className="encounter-chest-art" aria-hidden="true"><LockKeyhole size={28} /></span>
@@ -295,7 +304,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           ) : complete ? (
             <div className="mx-auto mt-6 max-w-2xl space-y-4">
               <EncounterWrapUp encounter={encounter} savedRevision={savedRevision} onNewEncounter={prepareNextEncounter}
-                onNameChange={(name) => setEncounter((current) => ({ ...current, name }))}
+                onNameChange={updateEncounterName}
                 onNotesChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
             </div>
           ) : (
