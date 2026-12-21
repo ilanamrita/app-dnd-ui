@@ -1,4 +1,4 @@
-import { NotebookPen, Pencil, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { EncounterNote } from './encounter'
@@ -8,7 +8,9 @@ export function EncounterNotes({ notes, onChange }: {
   notes: EncounterNote[]
   onChange: (notes: EncounterNote[]) => void
 }) {
-  const drawer = useRef<HTMLDialogElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const Arrow = open ? ChevronRight : ChevronLeft
   const editor = useRef<HTMLTextAreaElement>(null)
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
@@ -29,18 +31,21 @@ export function EncounterNotes({ notes, onChange }: {
   }
 
   return (
-    <div className="flex justify-end">
-      <button type="button" className={combatButton} aria-haspopup="dialog"
-        onClick={() => drawer.current?.showModal()}>
-        <NotebookPen size={16} aria-hidden="true" /> Notes
+    <>
+      <button ref={toggle} type="button"
+        className="absolute top-24 right-0 z-20 grid size-8 place-items-center rounded-l-md border border-r-0 border-card-line bg-night text-gold-light hover:text-ivory focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-light"
+        aria-label={open ? 'Close notes' : 'Open notes'} aria-expanded={open} aria-controls="encounter-notes"
+        onClick={() => setOpen(!open)}>
+        <Arrow size={18} aria-hidden="true" />
       </button>
-      <dialog ref={drawer} aria-labelledby="combat-notes-title"
-        className="encounter-notes-drawer fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-sm overflow-y-auto border-l border-card-line bg-night p-5 text-ivory shadow-2xl backdrop:bg-black/50">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="combat-notes-title" className="font-display text-3xl font-semibold">Notes</h2>
-          <button className={combatButton} type="button" aria-label="Close notes"
-            onClick={() => drawer.current?.close()}><X size={18} aria-hidden="true" /></button>
-        </div>
+      <aside id="encounter-notes" aria-labelledby="combat-notes-title" inert={!open}
+        className={`absolute inset-y-0 right-0 z-10 w-full max-w-sm overflow-y-auto overscroll-contain border-l border-card-line bg-night py-5 pr-10 pl-5 text-ivory motion-safe:transition-transform motion-safe:duration-300 ${open ? 'translate-x-0 shadow-2xl' : 'translate-x-full'}`}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return
+          setOpen(false)
+          toggle.current?.focus()
+        }}>
+        <h2 id="combat-notes-title" className="font-display text-3xl font-semibold">Notes</h2>
         <ul className="mt-3 space-y-2">
           {notes.map((note, index) => (
             <li key={note.id} className="rounded-md border border-card-line/60 bg-black/20 p-2.5">
@@ -70,7 +75,7 @@ export function EncounterNotes({ notes, onChange }: {
             {editing && <button type="button" className={combatButton} onClick={reset}>Cancel</button>}
           </div>
         </form>
-      </dialog>
-    </div>
+      </aside>
+    </>
   )
 }

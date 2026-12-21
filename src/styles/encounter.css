@@ -35,20 +35,3 @@
 .encounter-chest:hover .encounter-chest-art {
   filter: brightness(1.2);
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .encounter-notes-drawer {
-    transform: translateX(100%);
-    transition: transform 300ms ease, display 300ms allow-discrete, overlay 300ms allow-discrete;
-  }
-
-  .encounter-notes-drawer:open {
-    transform: translateX(0);
-  }
-
-  @starting-style {
-    .encounter-notes-drawer:open {
-      transform: translateX(100%);
-    }
-  }
-}

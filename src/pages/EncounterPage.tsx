@@ -124,7 +124,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     <div className="mx-auto w-full max-w-[76rem] px-4 py-7 sm:px-10 sm:py-10">
       <title>Encounters | Tales at the Table</title>
       <Link className={secondary} to="/dashboard"><ArrowLeft size={16} aria-hidden="true" />Back to dashboard</Link>
-      <section className="relative isolate mt-5 overflow-hidden rounded-xl border border-card-line bg-night px-4 py-7 shadow-2xl sm:px-8">
+      <section className={`relative isolate mt-5 overflow-hidden rounded-xl border border-card-line bg-night py-7 pl-4 shadow-2xl sm:pl-8 ${round > 0 ? 'pr-10' : 'pr-4 sm:pr-8'}`}>
         <img className="absolute inset-0 -z-20 size-full object-cover opacity-20" src={encounterImage} alt="" />
         <div className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-night/30 to-night" />
         <div className="text-center">
@@ -238,7 +238,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               <h2 className="font-display text-4xl font-semibold">Encounter complete</h2>
               <p className="mt-2 text-muted">All monsters defeated · Round {round}</p>
             </div>
-            <EncounterNotes notes={encounter.notes ?? []} onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
             <div className="flex flex-wrap items-center justify-end gap-2">
               {confirmClear ? (
                 <>
@@ -285,7 +284,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               </div>
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-              <EncounterNotes notes={encounter.notes ?? []} onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
               {confirmClear ? (
                 <>
                   <p className="text-sm text-muted">Clear this encounter and its progress?</p>
@@ -295,6 +293,9 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               ) : <button type="button" className={secondary} onClick={() => setConfirmClear(true)}>End encounter</button>}
             </div>
           </>
+        )}
+        {round > 0 && status !== 'loading' && status !== 'load-error' && (
+          <EncounterNotes notes={encounter.notes ?? []} onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
         )}
       </section>
       {pickerOpen && <MonsterPicker onAdd={addMonsters} onClose={() => setPickerOpen(false)} />}
