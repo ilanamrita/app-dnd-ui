@@ -67,7 +67,10 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   }
 
   function addPlayer(player: Combatant) {
-    setEncounter((current) => ({ ...current, combatants: [...current.combatants, player] }))
+    setEncounter((current) => {
+      const copyNumber = (highestCopyNumbers(current.combatants).get(player.id) ?? 0) + 1
+      return { ...current, combatants: [...current.combatants, { ...player, copyNumber }] }
+    })
     setPlayerEntryOpen(false)
   }
 
