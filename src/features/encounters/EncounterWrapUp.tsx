@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router'
 import { EncounterNoteEditor } from './EncounterNotes'
 import { EncounterCombatLog } from './EncounterCombatLog'
 import { EncounterOutcome } from './EncounterOutcome'
@@ -16,12 +15,10 @@ export function EncounterWrapUp({ encounter, savedRevision, onNameChange, onNote
   const confirmation = useRef<HTMLDialogElement>(null)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [archivedRevision, setArchivedRevision] = useState<number | null>(null)
   const [error, setError] = useState('')
   const campaignId = encounter.campaign?.id
   const encodedId = campaignId && encodeURIComponent(campaignId)
-  const archived = !dirty && archivedRevision !== null && archivedRevision === savedRevision
-  const needsArchive = Boolean(encodedId) && !archived
+  const needsArchive = Boolean(encodedId)
   const canArchive = !dirty && !saving && savedRevision !== null
 
   async function archive() {
@@ -41,7 +38,6 @@ export function EncounterWrapUp({ encounter, savedRevision, onNameChange, onNote
       } else if (!response.ok) {
         throw new Error('Could not archive encounter')
       } else {
-        setArchivedRevision(savedRevision)
         return true
       }
     } catch {
@@ -77,20 +73,6 @@ export function EncounterWrapUp({ encounter, savedRevision, onNameChange, onNote
           <EncounterNoteEditor notes={encounter.notes ?? []} onChange={onNotesChange} onDraftChange={setDirty} />
         </fieldset>
       </section>
-      {encodedId && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={combatButton + ' border-gold-light text-gold-light'}
-              disabled={!canArchive || archived} onClick={() => void archive()}>
-              {saving ? 'Saving to campaign…' : archived ? 'Saved to campaign' : 'Save to campaign'}
-            </button>
-            <Link className={combatButton} to={`/story-tracker?campaign=${encodedId}`}>View in Story Tracker</Link>
-          </div>
-          {dirty && <p className="text-sm text-muted">Finish or cancel your note before saving to the campaign.</p>}
-          {archived && <p className="text-sm text-gold-light" role="status">Saved to {encounter.campaign?.name}.</p>}
-          {error && <p className="text-sm text-red-200" role="alert">{error}</p>}
-        </div>
-      )}
       <div className="flex justify-end">
         <button type="button" className={combatButton + ' border-gold-light text-gold-light'}
           aria-haspopup="dialog" disabled={saving} onClick={() => {
