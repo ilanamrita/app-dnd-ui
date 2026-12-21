@@ -292,7 +292,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                     <button type="button" className={secondary + ' mr-auto'} onClick={() => setConfirmClear(true)}>Remove All</button>
                   )
                 )}
-                {needsPlayer && <p className="text-sm text-muted">Add at least one player to the campaign before starting.</p>}
                 {hasMonster && !needsPlayer && !canStart && <p className="text-sm text-muted">Set initiative for every combatant to start.</p>}
                 {campaign && round === 0 && !combatants.length && <button type="button" className={secondary} onClick={clearEncounter}>Clear campaign setup</button>}
                 {combatants.some((combatant) => !campaign || combatant.kind !== 'player') && (
