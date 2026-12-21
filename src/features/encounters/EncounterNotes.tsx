@@ -1,10 +1,12 @@
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { EncounterNote } from './encounter'
+import { EncounterCombatLog } from './EncounterCombatLog'
+import type { CombatEvent, EncounterNote } from './encounter'
 import { combatButton, combatInput } from './combatStyles'
 
-export function EncounterNotes({ open, onOpenChange, notes, onChange }: {
+export function EncounterNotes({ open, onOpenChange, notes, combatLog, onChange }: {
+  combatLog?: CombatEvent[]
   open: boolean
   onOpenChange: (open: boolean) => void
   notes: EncounterNote[]
@@ -29,6 +31,7 @@ export function EncounterNotes({ open, onOpenChange, notes, onChange }: {
             toggle.current?.focus()
           }}>
           <h2 id="combat-notes-title" className="font-display text-3xl font-semibold">Notes</h2>
+          <EncounterCombatLog entries={combatLog} live />
           <EncounterNoteEditor notes={notes} onChange={onChange} />
         </aside>
       </div>

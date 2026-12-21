@@ -9,7 +9,7 @@ import { CombatantCard } from '../features/encounters/CombatantCard'
 import { EncounterNotes } from '../features/encounters/EncounterNotes'
 import { EncounterWrapUp } from '../features/encounters/EncounterWrapUp'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
-import { advanceTurn, applyHealthAction, changeCombatant, emptyEncounter, encounterComplete, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
+import { advanceTurn, applyHealthAction, changeCombatant, defaultCombatantName, emptyEncounter, encounterComplete, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
 import { useEncounterSave } from '../features/encounters/useEncounterSave'
 import type { Campaign, Combatant, CombatantChanges, HealthAction, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
@@ -76,9 +76,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   for (const { id } of combatants) copyCounts.set(id, (copyCounts.get(id) ?? 0) + 1)
 
   function defaultLabel(combatant: Combatant) {
-    return combatant.copyNumber > 1 || (copyCounts.get(combatant.id) ?? 0) > 1
-      ? `${combatant.name} ${combatant.copyNumber}`
-      : combatant.name
+    return defaultCombatantName(combatant, (copyCounts.get(combatant.id) ?? 0) > 1)
   }
   function combatantLabel(combatant: Combatant) {
     return combatant.customName?.trim() || defaultLabel(combatant)
@@ -101,7 +99,25 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   }
 
   function updateCombatant(id: string, changes: CombatantChanges) {
-    setEncounter((current) => changeCombatant(current, id, changes))
+    setEncounter((current) => {
+      const updated = changeCombatant(current, id, changes)
+      if (!changes.conditions || current.round === 0) return updated
+      const target = current.combatants.find((card) => card.instanceId === id)
+      if (!target) return updated
+      const previous = target.conditions ?? []
+      const label = combatantLabel(target)
+      const added = changes.conditions.filter((condition) => !previous.some((entry) => entry.id === condition.id))
+      const removed = previous.filter((condition) => !changes.conditions?.some((entry) => entry.id === condition.id))
+      const events = [
+        ...added.map(({ id, name, rounds }) => ({
+          id: `applied:${id}`,
+          round: current.round,
+          text: `${label} gains ${name} (${rounds === null ? 'until removed' : `${rounds} ${rounds === 1 ? 'round' : 'rounds'}`}).`,
+        })),
+        ...removed.map(({ id, name }) => ({ id: `removed:${id}`, round: current.round, text: `${name} is removed from ${label}.` })),
+      ]
+      return events.length ? { ...updated, combatLog: [...(updated.combatLog ?? []), ...events] } : updated
+    })
   }
 
   function recordHealthAction(targetId: string, action: HealthAction, amount: number, sourceId: string) {
@@ -126,8 +142,8 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
       } else {
         return current
       }
-      const updated = changeCombatant(current, targetId, changes)
-      return { ...updated, combatLog: [...(current.combatLog ?? []), { id: eventId, round: current.round, text }] }
+      const combatLog = [...(current.combatLog ?? []), { id: eventId, round: current.round, text }]
+      return changeCombatant({ ...current, combatLog }, targetId, changes)
     })
   }
 
@@ -329,7 +345,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           )}
         </div>
         {showNotes && (
-          <EncounterNotes open={notesOpen} onOpenChange={setNotesOpen} notes={encounter.notes ?? []}
+          <EncounterNotes open={notesOpen} onOpenChange={setNotesOpen} notes={encounter.notes ?? []} combatLog={encounter.combatLog}
             onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
         )}
       </section>

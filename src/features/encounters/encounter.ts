@@ -126,23 +126,36 @@ export function advanceTurn(encounter: Encounter): Encounter {
   if (turn === undefined) return encounter
   if (turn > encounter.turn) return { ...encounter, turn }
 
+  const round = encounter.round + 1
+  const expired: CombatEvent[] = []
+  const combatants = encounter.combatants.map((combatant) => ({
+    ...combatant,
+    conditions: combatant.conditions?.flatMap((condition) => {
+      if (condition.rounds === null) return [condition]
+      if (condition.rounds > 1) return [{ ...condition, rounds: condition.rounds - 1 }]
+      const hasCopies = encounter.combatants.some((card) => card.id === combatant.id && card.instanceId !== combatant.instanceId)
+      const label = combatant.customName?.trim() || defaultCombatantName(combatant, hasCopies)
+      expired.push({ id: `expired:${condition.id}`, round, text: `${condition.name} expires on ${label}.` })
+      return []
+    }),
+  }))
+
   return {
     ...encounter,
     turn,
-    round: encounter.round + 1,
-    combatants: encounter.combatants.map((combatant) => ({
-      ...combatant,
-      conditions: combatant.conditions?.flatMap((condition) => {
-        if (condition.rounds === null) return [condition]
-        return condition.rounds > 1 ? [{ ...condition, rounds: condition.rounds - 1 }] : []
-      }),
-    })),
+    round,
+    combatants,
+    combatLog: expired.length ? [...(encounter.combatLog ?? []), ...expired] : encounter.combatLog,
   }
 }
 
 export type CombatantChanges = Partial<Pick<Combatant,
   'initiative' | 'currentHp' | 'customName' | 'tempHp' | 'hp' | 'ac' | 'conditions' | 'spellSlots'
 >>
+
+export function defaultCombatantName(combatant: Combatant, hasCopies: boolean): string {
+  return combatant.copyNumber > 1 || hasCopies ? `${combatant.name} ${combatant.copyNumber}` : combatant.name
+}
 
 export function encounterComplete(encounter: Encounter): boolean {
   const monsters = encounter.combatants.filter((combatant) => combatant.kind !== 'player')
