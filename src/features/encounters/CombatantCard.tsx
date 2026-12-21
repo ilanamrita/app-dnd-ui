@@ -175,33 +175,37 @@ export function CombatantCard({ combatant, label, active, sources, activeId, onH
         </form>
       </details>
 
-      {slots.length > 0 && (
-        <ul aria-label="Spell slots" className="space-y-1">
-          {slots.map((slot) => (
-            <li key={slot.level} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="mr-auto">Level {slot.level} · {slot.remaining}/{slot.total}</span>
-              <button className={combatButton} type="button" aria-label={`Spend level ${slot.level} spell slot for ${label}`}
-                disabled={slot.remaining === 0} onClick={() => changeRemaining(slot.level, -1)}>−</button>
-              <button className={combatButton} type="button" aria-label={`Restore level ${slot.level} spell slot for ${label}`}
-                disabled={slot.remaining === slot.total} onClick={() => changeRemaining(slot.level, 1)}>+</button>
-            </li>
-          ))}
-        </ul>
+      {combatant.kind !== 'player' && (
+        <>
+          {slots.length > 0 && (
+            <ul aria-label="Spell slots" className="space-y-1">
+              {slots.map((slot) => (
+                <li key={slot.level} className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="mr-auto">Level {slot.level} · {slot.remaining}/{slot.total}</span>
+                  <button className={combatButton} type="button" aria-label={`Spend level ${slot.level} spell slot for ${label}`}
+                    disabled={slot.remaining === 0} onClick={() => changeRemaining(slot.level, -1)}>−</button>
+                  <button className={combatButton} type="button" aria-label={`Restore level ${slot.level} spell slot for ${label}`}
+                    disabled={slot.remaining === slot.total} onClick={() => changeRemaining(slot.level, 1)}>+</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <details className="border-t border-card-line/65 pt-2">
+            <summary className="cursor-pointer text-sm text-gold-light">Set spell slots</summary>
+            <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={setSlots}>
+              <label className="grid gap-1 text-xs text-muted">Spell level
+                <select name="level" className={combatInput} aria-label="Spell level">
+                  {Array.from({ length: 9 }, (_, index) => <option key={index + 1}>{index + 1}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-xs text-muted">Total slots
+                <input name="total" type="number" className={combatInput + ' w-20'} min="0" step="1" required />
+              </label>
+              <button type="submit" className={combatButton}>Save slots</button>
+            </form>
+          </details>
+        </>
       )}
-      <details className="border-t border-card-line/65 pt-2">
-        <summary className="cursor-pointer text-sm text-gold-light">Set spell slots</summary>
-        <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={setSlots}>
-          <label className="grid gap-1 text-xs text-muted">Spell level
-            <select name="level" className={combatInput} aria-label="Spell level">
-              {Array.from({ length: 9 }, (_, index) => <option key={index + 1}>{index + 1}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1 text-xs text-muted">Total slots
-            <input name="total" type="number" className={combatInput + ' w-20'} min="0" step="1" required />
-          </label>
-          <button type="submit" className={combatButton}>Save slots</button>
-        </form>
-      </details>
     </article>
   )
 }
