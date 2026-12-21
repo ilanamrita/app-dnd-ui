@@ -9,7 +9,7 @@ import { CombatantCard } from '../features/encounters/CombatantCard'
 import { EncounterNotes } from '../features/encounters/EncounterNotes'
 import { EncounterWrapUp } from '../features/encounters/EncounterWrapUp'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
-import { advanceTurn, applyHealthAction, changeCombatant, defaultCombatantName, emptyEncounter, encounterComplete, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
+import { advanceTurn, applyHealthAction, changeCombatant, defaultCombatantName, emptyEncounter, encounterComplete, highestCopyNumbers, newCombatant, nextEncounterSetup, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
 import { useEncounterSave } from '../features/encounters/useEncounterSave'
 import type { Campaign, Combatant, CombatantChanges, HealthAction, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
@@ -165,6 +165,12 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     setEncounter({ ...encounter, combatants: ordered, round: 1, turn: Math.max(0, ordered.findIndex((combatant) => combatant.currentHp !== 0)) })
   }
 
+  function prepareNextEncounter() {
+    setConfirmClear(false)
+    setNotesOpen(false)
+    setEncounter(nextEncounterSetup)
+  }
+
   function clearEncounter() {
     setConfirmClear(false)
     setNotesOpen(false)
@@ -286,7 +292,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
             </>
           ) : complete ? (
             <div className="mx-auto mt-6 max-w-2xl space-y-4">
-              <EncounterWrapUp encounter={encounter} savedRevision={savedRevision} onNewEncounter={clearEncounter}
+              <EncounterWrapUp encounter={encounter} savedRevision={savedRevision} onNewEncounter={prepareNextEncounter}
                 onNotesChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
             </div>
           ) : (

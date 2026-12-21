@@ -100,7 +100,8 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange, onNew
         <p id="new-encounter-description" className="mt-2 text-sm text-muted">
           {needsArchive
             ? 'Save this encounter and its notes to the campaign before starting a new one.'
-            : 'The current encounter and its notes will be cleared from the tracker.'}
+            : 'The completed encounter will close.'}
+          {' The party carries over with blank initiative scores. Add new monsters in setup.'}
         </p>
         {needsArchive && dirty && <p className="mt-2 text-sm text-gold-light">Choose Keep encounter to finish or cancel your note.</p>}
         {needsArchive && !dirty && savedRevision === null && <p className="mt-2 text-sm text-muted">Return to the encounter if its progress needs to be saved again.</p>}

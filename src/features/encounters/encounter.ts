@@ -61,6 +61,16 @@ export interface Encounter {
 
 export const emptyEncounter: Encounter = { combatants: [], round: 0, turn: 0 }
 
+export function nextEncounterSetup(encounter: Encounter): Encounter {
+  return {
+    ...emptyEncounter,
+    campaign: encounter.campaign,
+    combatants: encounter.combatants
+      .filter((combatant) => combatant.kind === 'player')
+      .map((combatant) => ({ ...combatant, initiative: null })),
+  }
+}
+
 export function restoreEncounter(value: unknown): Encounter | null {
   const saved = value as Partial<Encounter> | null
   if (!Array.isArray(saved?.combatants) || typeof saved.round !== 'number' ||
