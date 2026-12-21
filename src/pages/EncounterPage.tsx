@@ -202,7 +202,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               </div>
             )}
           </div>
-          {status === 'saving' && <p role="status" className="mt-3 text-center text-sm text-muted">Saving encounter…</p>}
           {status === 'save-error' && <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-gold-light" role="status">
             Changes couldn’t be saved. <button type="button" className={secondary} onClick={retry}>Retry save</button>
           </div>}
