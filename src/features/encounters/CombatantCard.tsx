@@ -73,7 +73,10 @@ export function CombatantCard({ combatant, label, active, onChange }: CombatantC
   return (
     <article aria-label={label} className={`min-w-0 space-y-4 rounded-lg border p-4 ${active ? 'border-gold-light bg-gold/15 shadow-md' : 'border-card-line bg-night/90'}`}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="min-w-0 [overflow-wrap:anywhere] font-display text-3xl leading-none font-semibold">{label}</h3>
+        <div className="min-w-0">
+          <h3 className="[overflow-wrap:anywhere] font-display text-3xl leading-none font-semibold">{label}</h3>
+          {combatant.kind === 'player' && <p className="mt-1 text-xs text-gold-light">Player</p>}
+        </div>
         {defeated && <span className="flex items-center gap-1 text-xs text-red-300"><Skull size={17} aria-hidden="true" />Defeated</span>}
         {active && <span className="text-xs font-medium text-gold-light">Current turn</span>}
       </div>

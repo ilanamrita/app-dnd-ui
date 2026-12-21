@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, LockKeyhole, Plus, Swords, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, LockKeyhole, Plus, Swords, UserRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useOutletContext } from 'react-router'
 import encounterImage from '../assets/images/encounter-tracker.jpg'
@@ -7,6 +7,7 @@ import { SectionDivider } from '../components/SectionDivider'
 import { CombatantCard } from '../features/encounters/CombatantCard'
 import { EncounterNotes } from '../features/encounters/EncounterNotes'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
+import { PlayerEntry } from '../features/encounters/PlayerEntry'
 import { advanceTurn, changeCombatant, emptyEncounter, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
 import { useEncounterSave } from '../features/encounters/useEncounterSave'
 import type { Combatant, CombatantChanges, Monster } from '../features/encounters/encounter'
@@ -31,6 +32,7 @@ export function EncounterPage() {
 function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const { encounter, setEncounter, status, retry, reload } = useEncounterSave(storageKey)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [playerEntryOpen, setPlayerEntryOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const { combatants, round, turn } = encounter
   const active = combatants[turn]?.currentHp !== 0 ? combatants[turn] : undefined
@@ -62,6 +64,11 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
       return { ...current, combatants: [...current.combatants, ...additions] }
     })
     setPickerOpen(false)
+  }
+
+  function addPlayer(player: Combatant) {
+    setEncounter((current) => ({ ...current, combatants: [...current.combatants, player] }))
+    setPlayerEntryOpen(false)
   }
 
   function updateCombatant(id: string, changes: CombatantChanges) {
@@ -115,10 +122,15 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           : round === 0 ? (
           <>
             <button type="button" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}
-              className="encounter-chest mx-auto my-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">
+              className="encounter-chest mx-auto mt-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">
               <span className="encounter-chest-art" aria-hidden="true"><LockKeyhole size={28} /></span>
               <span className={secondary}>Select combatants</span>
             </button>
+            <div className="mb-8 mt-3 flex justify-center">
+              <button type="button" className={secondary} aria-haspopup="dialog" onClick={() => setPlayerEntryOpen(true)}>
+                <UserRound size={16} aria-hidden="true" />Add player
+              </button>
+            </div>
             {combatants.length === 0 ? (
               <div className="grid grid-cols-5 gap-2 sm:gap-4" aria-hidden="true">
                 {Array.from({ length: 5 }, (_, index) => <span key={index} className="grid h-16 place-items-center rounded-lg border border-dashed border-card-line/70 bg-night/60 text-gold/45 sm:h-24"><Plus size={20} /></span>)}
@@ -127,14 +139,16 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {combatants.map((combatant) => {
                   const modifier = combatant.initiativeModifier
+                  const CombatantIcon = combatant.kind === 'player' ? UserRound : Swords
                   return (
                     <li key={combatant.instanceId} className="rounded-lg border border-card-line bg-night/90 p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className="flex min-w-0 items-center gap-2 break-words font-display text-2xl font-semibold"><Swords size={18} className="shrink-0 text-gold-light" aria-hidden="true" />{combatantLabel(combatant)}</h2>
+                        <h2 className="flex min-w-0 items-center gap-2 break-words font-display text-2xl font-semibold"><CombatantIcon size={18} className="shrink-0 text-gold-light" aria-hidden="true" />{combatantLabel(combatant)}</h2>
                         <button type="button" className="rounded p-1 text-muted hover:text-ivory" aria-label={`Remove ${combatantLabel(combatant)}`}
                           onClick={() => setEncounter((current) => ({ ...current, combatants: current.combatants.filter((item) => item.instanceId !== combatant.instanceId) }))}><X size={18} /></button>
                       </div>
                       <p className="mt-1 text-sm text-muted">
+                        {combatant.kind === 'player' && <>Player · </>}
                         {combatant.customName?.trim() && <>{defaultLabel(combatant)} · </>}
                         HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}
                       </p>
@@ -171,7 +185,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                   <button type="button" className={secondary + ' mr-auto'} onClick={() => setConfirmClear(true)}>Remove All</button>
                 )
               )}
-              {!canStart && <p className="text-sm text-muted">{combatants.length ? 'Set initiative for every combatant to start.' : 'Select at least one monster to start.'}</p>}
+              {!canStart && <p className="text-sm text-muted">{combatants.length ? 'Set initiative for every combatant to start.' : 'Add at least one combatant to start.'}</p>}
               {combatants.length > 0 && (
                 <button type="button" className={secondary} onClick={rollAllInitiative}>
                   <BrandMark compact />Roll All Initiative
@@ -223,6 +237,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           </>
         )}
       </section>
+      {playerEntryOpen && <PlayerEntry onAdd={addPlayer} onClose={() => setPlayerEntryOpen(false)} />}
       {pickerOpen && <MonsterPicker onAdd={addMonsters} onClose={() => setPickerOpen(false)} />}
     </div>
   )

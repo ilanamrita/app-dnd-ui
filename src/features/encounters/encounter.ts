@@ -24,6 +24,7 @@ export interface EncounterNote {
 }
 
 export interface Combatant extends Monster {
+  kind?: 'player'
   instanceId: string
   copyNumber: number
   customName?: string
