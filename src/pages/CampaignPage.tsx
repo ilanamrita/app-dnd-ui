@@ -26,6 +26,8 @@ function CampaignWorkspace() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [invites, setInvites] = useState<Record<string, string>>({})
+  const [inviting, setInviting] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -78,6 +80,21 @@ function CampaignWorkspace() {
     }
   }
 
+  async function showInvite(campaign: Campaign) {
+    setInviting(campaign.id)
+    setMessage('')
+    try {
+      const response = await fetch(`/api/campaigns/${encodeURIComponent(campaign.id)}/invite`, { method: 'POST' })
+      if (!response.ok) throw new Error('Could not load invite')
+      const { inviteCode } = await response.json()
+      setInvites((current) => ({ ...current, [campaign.id]: inviteCode }))
+    } catch {
+      setMessage('Couldn’t load the invite code. Try again.')
+    } finally {
+      setInviting(null)
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-[70rem] px-4 py-7 sm:px-10 sm:py-10">
       <title>Campaigns | Tales at the Table</title>
@@ -91,24 +108,20 @@ function CampaignWorkspace() {
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <section aria-labelledby="campaign-create-title" className="rounded-lg border border-card-line p-4">
               <h2 className="font-display text-3xl font-semibold" id="campaign-create-title">Create campaign</h2>
-              {parties.length === 0 ? (
-                <p className="mt-3 text-sm text-muted">Save a party from <Link className="text-gold-light underline" to="/encounter-tracker">Encounter Tracker</Link> to create a campaign.</p>
-              ) : (
                 <form className="mt-3 grid gap-3" onSubmit={create}>
                   <fieldset className="grid gap-3" disabled={saving}>
                     <label className="grid gap-1 text-sm text-muted">Campaign name
                       <input className={combatInput} name="name" maxLength={100} required />
                     </label>
-                    <label className="grid gap-1 text-sm text-muted">Saved party
-                      <select className={combatInput} name="partyId" defaultValue="" required>
-                        <option value="" disabled>Choose a party</option>
+                    <label className="grid gap-1 text-sm text-muted">Saved party (optional)
+                      <select className={combatInput} name="partyId" defaultValue="">
+                        <option value="">Invite players after creating</option>
                         {parties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
                       </select>
                     </label>
                     <button type="submit" className={combatButton + ' justify-self-start'}>{saving ? 'Creating…' : 'Create campaign'}</button>
                   </fieldset>
                 </form>
-              )}
               {message && <p className="mt-3 text-sm text-gold-light" role="status">{message}</p>}
             </section>
             <section aria-labelledby="campaign-list-title" className="min-w-0 rounded-lg border border-card-line p-4">
@@ -119,10 +132,22 @@ function CampaignWorkspace() {
                   <li className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-card-line/70 p-3" key={campaign.id}>
                     <div className="min-w-0">
                       <p className="break-words font-semibold">{campaign.name}</p>
-                      <p className="text-sm text-muted">{campaign.partyName} · {campaign.playerCount} {campaign.playerCount === 1 ? 'player' : 'players'}</p>
+                      <p className="text-sm text-muted">{campaign.partyName && campaign.partyName + ' · '}{campaign.playerCount} {campaign.playerCount === 1 ? 'player' : 'players'}</p>
                     </div>
-                    <Link className={combatButton} aria-label={`Set up encounter for ${campaign.name}`}
-                      to={`/encounter-tracker?campaign=${encodeURIComponent(campaign.id)}`}>Set up encounter</Link>
+                    <div className="flex flex-wrap gap-2">
+                      <Link className={combatButton} aria-label={`Set up encounter for ${campaign.name}`}
+                        to={`/encounter-tracker?campaign=${encodeURIComponent(campaign.id)}`}>Set up encounter</Link>
+                      <button className={combatButton} type="button" disabled={inviting !== null}
+                        aria-label={`Invite players to ${campaign.name}`} onClick={() => void showInvite(campaign)}>
+                        {inviting === campaign.id ? 'Loading code…' : 'Invite players'}
+                      </button>
+                    </div>
+                    {invites[campaign.id] && (
+                      <label className="grid w-full gap-1 text-sm text-muted">Share this invite code with your players
+                        <input readOnly className={combatInput + ' w-full font-mono text-xs'} aria-label={`Invite code for ${campaign.name}`}
+                          value={invites[campaign.id]} onFocus={(event) => event.currentTarget.select()} />
+                      </label>
+                    )}
                   </li>
                 ))}
               </ul>

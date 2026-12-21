@@ -143,7 +143,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
         <div className="text-center">
           <SectionDivider />
           <h1 className="mt-3 font-display text-5xl font-semibold sm:text-7xl">Encounters</h1>
-          {campaign && <p className="mt-2 text-gold-light">{campaign.name} · {campaign.partyName}</p>}
+          {campaign && <p className="mt-2 text-gold-light">{campaign.name}{campaign.partyName && ' · ' + campaign.partyName}</p>}
           {campaignId && campaign?.id !== campaignId && status === 'ready' && (
             <div className="mt-3 text-sm text-muted" role="status">
               <p>{campaignError ? 'Couldn’t load this campaign.' : canLoadCampaign ? 'Loading campaign party…'

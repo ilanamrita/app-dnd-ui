@@ -38,7 +38,7 @@ export interface Combatant extends Monster {
 export interface Campaign {
   id: string
   name: string
-  partyName: string
+  partyName: string | null
   playerCount: number
 }
 
