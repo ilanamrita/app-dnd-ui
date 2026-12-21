@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useOutletContext } from 'react-router'
 import { SectionDivider } from '../components/SectionDivider'
@@ -29,6 +29,13 @@ function CharacterWorkspace() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
+  const [editing, setEditing] = useState<Character | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const nameInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (editing) nameInput.current?.focus()
+  }, [editing])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,7 +55,7 @@ function CharacterWorkspace() {
     return () => controller.abort()
   }, [])
 
-  async function create(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const values = new FormData(form)
@@ -63,17 +70,37 @@ function CharacterWorkspace() {
     setPending(true)
     setMessage('')
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const response = await fetch(editing ? endpoint + '/' + encodeURIComponent(editing.id) : endpoint, {
+        method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, hp: stat('hp'), ac: stat('ac'), initiativeModifier: stat('initiativeModifier') }),
       })
       if (!response.ok) throw new Error('Could not save character')
       const character: Character = await response.json()
-      setCharacters((current) => [...current, character].sort((a, b) => a.name.localeCompare(b.name)))
-      form.reset()
-      setMessage(`${character.name} created.`)
+      setCharacters((current) => (editing
+        ? current.map((entry) => entry.id === character.id ? character : entry)
+        : [...current, character]).sort((a, b) => a.name.localeCompare(b.name)))
+      if (editing) setEditing(null)
+      else form.reset()
+      setMessage(`${character.name} ${editing ? 'updated' : 'created'}.`)
     } catch {
-      setMessage('Couldn’t create the character. Check the stats and try again.')
+      setMessage(editing ? 'Couldn’t update the character. Try again.' : 'Couldn’t create the character. Check the stats and try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function remove(character: Character) {
+    setPending(true)
+    setMessage('')
+    try {
+      const response = await fetch(endpoint + '/' + encodeURIComponent(character.id), { method: 'DELETE' })
+      if (!response.ok && response.status !== 404) throw new Error('Could not delete character')
+      setCharacters((current) => current.filter((entry) => entry.id !== character.id))
+      if (editing?.id === character.id) setEditing(null)
+      setConfirmDelete(null)
+      setMessage(`${character.name} deleted.`)
+    } catch {
+      setMessage('Couldn’t delete the character. Try again.')
     } finally {
       setPending(false)
     }
@@ -122,15 +149,18 @@ function CharacterWorkspace() {
           <div className="mt-6 grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
             <section aria-labelledby="new-character-title" className="rounded-lg border border-card-line p-4">
               <h2 id="new-character-title" className="font-display text-3xl font-semibold">Create character</h2>
-              <form className="mt-3" onSubmit={create}>
+              <form key={editing?.id ?? 'new'} className="mt-3" onSubmit={save}>
                 <fieldset className="grid gap-3" disabled={pending}>
-                  <label className="grid gap-1 text-sm text-muted">Character name<input name="name" maxLength={100} required className={combatInput} /></label>
+                  <label className="grid gap-1 text-sm text-muted">Character name<input ref={nameInput} name="name" defaultValue={editing?.name ?? ''} maxLength={100} required className={combatInput} /></label>
                   <div className="grid grid-cols-2 gap-3">
-                    <label className="grid gap-1 text-sm text-muted">Max HP<input name="hp" type="number" min="1" step="1" className={combatInput} /></label>
-                    <label className="grid gap-1 text-sm text-muted">Armor class<input name="ac" type="number" min="0" step="1" className={combatInput} /></label>
+                    <label className="grid gap-1 text-sm text-muted">Max HP<input name="hp" defaultValue={editing?.hp ?? ''} type="number" min="1" step="1" className={combatInput} /></label>
+                    <label className="grid gap-1 text-sm text-muted">Armor class<input name="ac" defaultValue={editing?.ac ?? ''} type="number" min="0" step="1" className={combatInput} /></label>
                   </div>
-                  <label className="grid gap-1 text-sm text-muted">Initiative modifier<input name="initiativeModifier" type="number" step="1" className={combatInput} /></label>
-                  <button type="submit" className={combatButton + ' justify-self-start'}>Create character</button>
+                  <label className="grid gap-1 text-sm text-muted">Initiative modifier<input name="initiativeModifier" defaultValue={editing?.initiativeModifier ?? ''} type="number" step="1" className={combatInput} /></label>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="submit" className={combatButton}>{editing ? 'Save changes' : 'Create character'}</button>
+                    {editing && <button type="button" className={combatButton} onClick={() => { setEditing(null); setMessage('') }}>Cancel edit</button>}
+                  </div>
                 </fieldset>
               </form>
             </section>
@@ -140,7 +170,24 @@ function CharacterWorkspace() {
               <div className="mt-3 grid gap-3">
                 {characters.map((character) => (
                   <article key={character.id} aria-label={character.name} className="min-w-0 rounded-md border border-card-line/70 p-3">
-                    <h3 className="break-words font-display text-2xl font-semibold">{character.name}</h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="min-w-0 break-words font-display text-2xl font-semibold">{character.name}</h3>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className={combatButton} aria-label={`Edit ${character.name}`} disabled={pending}
+                          onClick={() => { setEditing(character); setConfirmDelete(null); setMessage('') }}>Edit</button>
+                        <button type="button" className={combatButton} aria-label={`Delete ${character.name}`} disabled={pending}
+                          onClick={() => { setConfirmDelete(character.id); setMessage('') }}>Delete</button>
+                      </div>
+                    </div>
+                    {confirmDelete === character.id && (
+                      <div className="mt-3 rounded-md border border-card-line p-2 text-sm">
+                        <p>Delete {character.name} and remove them from future campaign encounters?</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <button type="button" className={combatButton} disabled={pending} onClick={() => setConfirmDelete(null)}>Keep character</button>
+                          <button type="button" className={combatButton} disabled={pending} onClick={() => void remove(character)}>Confirm deletion</button>
+                        </div>
+                      </div>
+                    )}
                     <p className="mt-1 text-sm text-muted">HP {character.hp ?? '—'} · AC {character.ac ?? '—'} · Initiative {character.initiativeModifier ?? '—'}</p>
                     {character.campaigns.length > 0 && <ul className="mt-2 flex flex-wrap gap-2" aria-label="Joined campaigns">
                       {character.campaigns.map((campaign) => <li key={campaign.id} className="rounded border border-card-line px-2 py-1 text-xs text-gold-light">{campaign.name}</li>)}
