@@ -67,7 +67,7 @@ export function nextEncounterSetup(encounter: Encounter): Encounter {
     campaign: encounter.campaign,
     combatants: encounter.combatants
       .filter((combatant) => combatant.kind === 'player')
-      .map((combatant) => ({ ...combatant, initiative: null })),
+      .map((combatant) => ({ ...combatant, initiative: null, tempHp: 0, conditions: [] })),
   }
 }
 
