@@ -1,7 +1,8 @@
-import { ArrowLeft, ArrowRight, Dice5, LockKeyhole, Plus, Swords, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, LockKeyhole, Plus, Swords, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useOutletContext } from 'react-router'
 import encounterImage from '../assets/images/encounter-tracker.jpg'
+import { BrandMark } from '../components/BrandMark'
 import { SectionDivider } from '../components/SectionDivider'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
 import { emptyEncounter, highestCopyNumbers, loadEncounter, newCombatant } from '../features/encounters/encounter'
@@ -121,7 +122,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                       <p className="mt-1 text-sm text-muted">HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}</p>
                       <div className="mt-3 flex items-end gap-2">
                         <button type="button" className={secondary} onClick={() => updateCombatant(combatant.instanceId, { initiative: Math.floor(Math.random() * 20) + 1 + (modifier ?? 0) })}>
-                          <Dice5 size={18} aria-hidden="true" />{modifier == null || modifier === 0 ? 'd20' : `d20 ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`}
+                          <BrandMark compact />{modifier == null || modifier === 0 ? 'd20' : `d20 ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`}
                         </button>
                         <label className="min-w-0 flex-1 text-xs text-muted">Initiative
                           <input className={field + ' mt-1'} type="number" step="1" aria-label={`Initiative for ${combatantLabel(combatant)}`} value={combatant.initiative ?? ''}
