@@ -184,8 +184,6 @@ function CampaignWorkspace() {
                       <p className="text-sm text-muted">{campaign.partyName && campaign.partyName + ' · '}{campaign.playerCount} {campaign.playerCount === 1 ? 'player' : 'players'}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Link className={combatButton} aria-label={`Set up encounter for ${campaign.name}`}
-                        to={`/encounter-tracker?campaign=${encodeURIComponent(campaign.id)}`}>Set up encounter</Link>
                       <button className={combatButton} type="button" disabled={inviting !== null}
                         aria-label={`Invite players to ${campaign.name}`} onClick={() => void showInvite(campaign)}>
                         {inviting === campaign.id ? 'Loading code…' : 'Invite players'}

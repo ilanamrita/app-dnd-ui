@@ -4,6 +4,7 @@ import { Link, Navigate, useOutletContext, useSearchParams } from 'react-router'
 import encounterImage from '../assets/images/encounter-tracker.jpg'
 import { BrandMark } from '../components/BrandMark'
 import { SectionDivider } from '../components/SectionDivider'
+import { CampaignPicker } from '../features/encounters/CampaignPicker'
 import { CombatantCard } from '../features/encounters/CombatantCard'
 import { EncounterNotes } from '../features/encounters/EncounterNotes'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
@@ -148,7 +149,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
             <div className="mt-3 text-sm text-muted" role="status">
               <p>{campaignError ? 'Couldn’t load this campaign.' : canLoadCampaign ? 'Loading campaign party…'
                 : 'A saved encounter is already open. End or clear it before opening a different campaign.'}</p>
-              <Link to="/create" className="mt-2 inline-block text-gold-light underline">Back to campaigns</Link>
             </div>
           )}
         </div>
@@ -167,6 +167,12 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           </div>
           : round === 0 ? (
           <>
+            {!campaign && combatants.length === 0 && (
+              <CampaignPicker onSelect={(id) => {
+                setCampaignError(false)
+                setSearchParams({ campaign: id }, { replace: true })
+              }} />
+            )}
             <button type="button" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}
               className="encounter-chest mx-auto mt-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">
               <span className="encounter-chest-art" aria-hidden="true"><LockKeyhole size={28} /></span>
