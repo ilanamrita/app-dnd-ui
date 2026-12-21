@@ -66,10 +66,15 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     setPickerOpen(false)
   }
 
-  function addPlayer(player: Combatant) {
+  function addPlayers(players: Combatant[]) {
     setEncounter((current) => {
-      const copyNumber = (highestCopyNumbers(current.combatants).get(player.id) ?? 0) + 1
-      return { ...current, combatants: [...current.combatants, { ...player, copyNumber }] }
+      const numbers = highestCopyNumbers(current.combatants)
+      const additions = players.map((player) => {
+        const copyNumber = (numbers.get(player.id) ?? 0) + 1
+        numbers.set(player.id, copyNumber)
+        return { ...player, copyNumber }
+      })
+      return { ...current, combatants: [...current.combatants, ...additions] }
     })
     setPlayerEntryOpen(false)
   }
@@ -240,7 +245,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           </>
         )}
       </section>
-      {playerEntryOpen && <PlayerEntry onAdd={addPlayer} onClose={() => setPlayerEntryOpen(false)} />}
+      {playerEntryOpen && <PlayerEntry onAdd={addPlayers} onClose={() => setPlayerEntryOpen(false)} />}
       {pickerOpen && <MonsterPicker onAdd={addMonsters} onClose={() => setPickerOpen(false)} />}
     </div>
   )

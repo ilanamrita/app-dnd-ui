@@ -5,7 +5,7 @@ import { newCombatant } from './encounter'
 import { combatButton, combatInput } from './combatStyles'
 
 interface PlayerEntryProps {
-  onAdd: (player: Combatant) => void
+  onAdd: (players: Combatant[]) => void
   onClose: () => void
 }
 
@@ -14,6 +14,8 @@ const endpoint = '/api/encounters/players'
 export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [players, setPlayers] = useState<Monster[]>([])
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const selected = players.filter((player) => selectedIds.includes(player.id))
   const [rosterStatus, setRosterStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -65,6 +67,7 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
       const response = await fetch(endpoint + '/' + encodeURIComponent(player.id), { method: 'DELETE' })
       if (!response.ok && response.status !== 404) throw new Error('Could not delete player')
       setPlayers((current) => current.filter((entry) => entry.id !== player.id))
+      setSelectedIds((current) => current.filter((id) => id !== player.id))
       if (editing?.id === player.id) setEditing(null)
       setConfirmDelete(null)
       setNotice(`${player.name} removed from the roster.`)
@@ -75,8 +78,11 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
     }
   }
 
-  function addFromRoster(player: Monster) {
-    onAdd({ ...newCombatant({ ...player, id: 'player:' + player.id }, 1), kind: 'player' })
+  function addFromRoster(characters: Monster[]) {
+    onAdd(characters.map((player) => ({
+      ...newCombatant({ ...player, id: 'player:' + player.id }, 1),
+      kind: 'player',
+    })))
   }
 
   async function submitPlayer(event: FormEvent<HTMLFormElement>) {
@@ -94,7 +100,7 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
 
     const character = { name, hp: stat('hp'), ac: stat('ac'), initiativeModifier: stat('modifier') }
     if (!editing && !fields.has('saveToRoster')) {
-      addFromRoster({ ...character, id: crypto.randomUUID() })
+      addFromRoster([{ ...character, id: crypto.randomUUID() }])
       return
     }
 
@@ -110,7 +116,7 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
       if (!response.ok) throw new Error('Could not save player')
       const player: Monster = await response.json()
       if (!editing) {
-        addFromRoster(player)
+        addFromRoster([player])
         return
       }
       setPlayers((current) => current.map((entry) => entry.id === player.id ? player : entry)
@@ -137,15 +143,22 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
         {players.length > 0 && <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
           {players.map((player) => (
             <li key={player.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-card-line/60 px-3 py-2">
-              <div className="min-w-0">
-                <p className="break-words font-medium">{player.name}</p>
-                <p className="text-xs text-muted">
-                  HP {player.hp ?? '—'} · AC {player.ac ?? '—'} · Initiative {player.initiativeModifier ?? '—'}
-                </p>
-              </div>
+              <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
+                <input type="checkbox" className="mt-1 size-4 shrink-0 accent-gold-light" aria-label={`Select ${player.name}`}
+                  checked={selectedIds.includes(player.id)} disabled={saving} onChange={(event) => {
+                    const checked = event.target.checked
+                    setSelectedIds((current) => checked ? [...current, player.id] : current.filter((id) => id !== player.id))
+                  }} />
+                <span className="min-w-0">
+                  <span className="block break-words font-medium">{player.name}</span>
+                  <span className="block text-xs text-muted">
+                    HP {player.hp ?? '—'} · AC {player.ac ?? '—'} · Initiative {player.initiativeModifier ?? '—'}
+                  </span>
+                </span>
+              </label>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={combatButton} aria-label={`Add ${player.name}`} disabled={saving}
-                  onClick={() => addFromRoster(player)}>Add</button>
+                  onClick={() => addFromRoster([player])}>Add</button>
                 <button type="button" className={combatButton} aria-label={`Edit ${player.name}`} disabled={saving}
                   onClick={() => edit(player)}>Edit</button>
                 <button type="button" className={combatButton} aria-label={`Delete ${player.name}`} disabled={saving}
@@ -154,6 +167,12 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
             </li>
           ))}
         </ul>}
+        {players.length > 0 && (
+          <button type="button" className={combatButton + ' mt-3'} disabled={saving || selected.length === 0}
+            onClick={() => addFromRoster(selected)}>
+            Add selected{selected.length > 0 && ` (${selected.length})`}
+          </button>
+        )}
         {confirmDelete && <div className="mt-3 rounded-md border border-card-line p-3 text-sm">
           <p>Remove {confirmDelete.name} from the roster?</p>
           <div className="mt-2 flex gap-2">
