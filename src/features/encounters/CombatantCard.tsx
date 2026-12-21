@@ -121,9 +121,10 @@ export function CombatantCard({ combatant, label, active, sources, activeId, onH
           <label className="text-xs text-muted">{healthActions.find(([action]) => action === healthAction)?.[1]} amount
             <input className={combatInput + ' mt-1 block w-24'} name="amount" type="number" min="1" step="1" autoFocus required />
           </label>
-          {healthAction === 'damage' && <label className="text-xs text-muted">Damage source
+          {healthAction !== 'temp' && <label className="text-xs text-muted">
+            {healthAction === 'heal' ? 'Healing source' : 'Damage source'}
             <select name="source" className={combatInput + ' mt-1 block w-full max-w-48'}
-              defaultValue={activeId === combatant.instanceId ? '' : activeId ?? ''}>
+              defaultValue={healthAction === 'damage' && activeId === combatant.instanceId ? '' : activeId ?? ''}>
               <option value="">Unspecified</option>
               {sources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
