@@ -17,6 +17,10 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
   const [rosterStatus, setRosterStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState<Monster | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<Monster | null>(null)
+  const [notice, setNotice] = useState('')
+  const nameInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const modal = dialog.current
@@ -42,11 +46,40 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
     return () => controller.abort()
   }, [])
 
+  useEffect(() => {
+    if (editing) nameInput.current?.focus()
+  }, [editing])
+
+  function edit(player: Monster) {
+    setEditing(player)
+    setConfirmDelete(null)
+    setError('')
+    setNotice('')
+  }
+
+  async function deletePlayer(player: Monster) {
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch(endpoint + '/' + encodeURIComponent(player.id), { method: 'DELETE' })
+      if (!response.ok && response.status !== 404) throw new Error('Could not delete player')
+      setPlayers((current) => current.filter((entry) => entry.id !== player.id))
+      if (editing?.id === player.id) setEditing(null)
+      setConfirmDelete(null)
+      setNotice(`${player.name} removed from the roster.`)
+    } catch {
+      setError('Couldn’t delete this character. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   function addFromRoster(player: Monster) {
     onAdd({ ...newCombatant({ ...player, id: 'player:' + player.id }, 1), kind: 'player' })
   }
 
-  async function addPlayer(event: FormEvent<HTMLFormElement>) {
+  async function submitPlayer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const name = String(fields.get('name') ?? '').trim()
@@ -60,23 +93,33 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
     }
 
     const character = { name, hp: stat('hp'), ac: stat('ac'), initiativeModifier: stat('modifier') }
-    if (!fields.has('saveToRoster')) {
+    if (!editing && !fields.has('saveToRoster')) {
       addFromRoster({ ...character, id: crypto.randomUUID() })
       return
     }
 
     setSaving(true)
     setError('')
+    setNotice('')
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
+      const response = await fetch(editing ? endpoint + '/' + encodeURIComponent(editing.id) : endpoint, {
+        method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(character),
       })
-      if (response.status !== 201) throw new Error('Could not save player')
-      addFromRoster(await response.json())
+      if (!response.ok) throw new Error('Could not save player')
+      const player: Monster = await response.json()
+      if (!editing) {
+        addFromRoster(player)
+        return
+      }
+      setPlayers((current) => current.map((entry) => entry.id === player.id ? player : entry)
+        .sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })))
+      setEditing(null)
+      setNotice(`${player.name} updated.`)
     } catch {
-      setError('Couldn’t save this character. Try again, or uncheck Save to roster to add them once.')
+      setError(editing ? 'Couldn’t update this character. Try again.'
+        : 'Couldn’t save this character. Try again, or uncheck Save to roster to add them once.')
     } finally {
       setSaving(false)
     }
@@ -100,37 +143,55 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
                   HP {player.hp ?? '—'} · AC {player.ac ?? '—'} · Initiative {player.initiativeModifier ?? '—'}
                 </p>
               </div>
-              <button type="button" className={combatButton} aria-label={`Add ${player.name}`} disabled={saving}
-                onClick={() => addFromRoster(player)}>Add</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={combatButton} aria-label={`Add ${player.name}`} disabled={saving}
+                  onClick={() => addFromRoster(player)}>Add</button>
+                <button type="button" className={combatButton} aria-label={`Edit ${player.name}`} disabled={saving}
+                  onClick={() => edit(player)}>Edit</button>
+                <button type="button" className={combatButton} aria-label={`Delete ${player.name}`} disabled={saving}
+                  onClick={() => { setConfirmDelete(player); setNotice(''); setError('') }}>Delete</button>
+              </div>
             </li>
           ))}
         </ul>}
+        {confirmDelete && <div className="mt-3 rounded-md border border-card-line p-3 text-sm">
+          <p>Remove {confirmDelete.name} from the roster?</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" className={combatButton} disabled={saving} onClick={() => setConfirmDelete(null)}>Keep character</button>
+            <button type="button" className={combatButton} disabled={saving}
+              onClick={() => deletePlayer(confirmDelete)}>Confirm deletion</button>
+          </div>
+        </div>}
+        {notice && <p className="mt-2 text-sm text-gold-light" role="status">{notice}</p>}
+        {error && <p className="mt-2 text-sm text-gold-light" role="alert">{error}</p>}
       </section>
-      <h3 className="mt-4 text-sm font-semibold text-gold-light">New character</h3>
-      <form className="mt-2 space-y-4" onSubmit={addPlayer}>
+      <h3 className="mt-4 text-sm font-semibold text-gold-light">{editing ? `Edit ${editing.name}` : 'New character'}</h3>
+      <form key={editing?.id ?? 'new'} className="mt-2 space-y-4" onSubmit={submitPlayer}>
         <fieldset className="space-y-4" disabled={saving}>
           <label className="grid gap-1 text-sm text-muted">Character name
-            <input name="name" maxLength={100} pattern={'.*\\S.*'} required className={combatInput + ' w-full'} />
+            <input ref={nameInput} name="name" defaultValue={editing?.name ?? ''} maxLength={100} pattern={'.*\\S.*'} required className={combatInput + ' w-full'} />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="grid gap-1 text-sm text-muted">Max HP
-              <input name="hp" type="number" min="1" step="1" className={combatInput + ' w-full'} />
+              <input name="hp" defaultValue={editing?.hp ?? ''} type="number" min="1" step="1" className={combatInput + ' w-full'} />
             </label>
             <label className="grid gap-1 text-sm text-muted">Armor class
-              <input name="ac" type="number" min="0" step="1" className={combatInput + ' w-full'} />
+              <input name="ac" defaultValue={editing?.ac ?? ''} type="number" min="0" step="1" className={combatInput + ' w-full'} />
             </label>
           </div>
           <label className="grid gap-1 text-sm text-muted">Initiative modifier
-            <input name="modifier" type="number" step="1" className={combatInput + ' w-full'} />
+            <input name="modifier" defaultValue={editing?.initiativeModifier ?? ''} type="number" step="1" className={combatInput + ' w-full'} />
           </label>
-          <label className="flex items-center gap-2 text-sm text-muted">
+          {!editing && <label className="flex items-center gap-2 text-sm text-muted">
             <input name="saveToRoster" type="checkbox" defaultChecked className="size-4 accent-gold-light" />Save to roster
-          </label>
+          </label>}
         </fieldset>
-        {error && <p className="text-sm text-gold-light" role="alert">{error}</p>}
         <div className="flex justify-end gap-3">
-          <button type="button" className={combatButton} disabled={saving} onClick={() => dialog.current?.close()}>Cancel</button>
-          <button type="submit" disabled={saving} className="rounded-md bg-gold-light px-4 py-2 text-sm font-bold text-night hover:bg-ivory disabled:opacity-60">{saving ? 'Saving…' : 'Add player'}</button>
+          <button type="button" className={combatButton} disabled={saving} onClick={() => {
+            if (editing) { setEditing(null); setError('') }
+            else dialog.current?.close()
+          }}>{editing ? 'Cancel edit' : 'Cancel'}</button>
+          <button type="submit" disabled={saving} className="rounded-md bg-gold-light px-4 py-2 text-sm font-bold text-night hover:bg-ivory disabled:opacity-60">{saving ? 'Saving…' : editing ? 'Save changes' : 'Add player'}</button>
         </div>
       </form>
     </dialog>
