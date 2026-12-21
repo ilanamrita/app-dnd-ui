@@ -140,7 +140,8 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
         text = source ? `${combatantLabel(source)} heals ${targetName} for ${hpGained} HP.`
           : `${targetName} regains ${hpGained} HP.`
       } else if (action === 'temp' && tempHp > (target.tempHp ?? 0)) {
-        text = `${targetName} now has ${tempHp} temporary HP.`
+        text = source ? `${combatantLabel(source)} gives ${targetName} ${tempHp} temporary HP.`
+          : `${targetName} now has ${tempHp} temporary HP.`
       } else {
         return current
       }

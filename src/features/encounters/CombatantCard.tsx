@@ -9,6 +9,7 @@ const conditionNames = [
   'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious',
 ]
 const healthActions = [['damage', 'Damage'], ['temp', 'Temp HP'], ['heal', 'Heal']] as const
+const healthSourceLabels = { damage: 'Damage source', temp: 'Temporary HP source', heal: 'Healing source' }
 
 interface CombatantCardProps {
   combatant: Combatant
@@ -121,14 +122,14 @@ export function CombatantCard({ combatant, label, active, sources, activeId, onH
           <label className="text-xs text-muted">{healthActions.find(([action]) => action === healthAction)?.[1]} amount
             <input className={combatInput + ' mt-1 block w-24'} name="amount" type="number" min="1" step="1" autoFocus required />
           </label>
-          {healthAction !== 'temp' && <label className="text-xs text-muted">
-            {healthAction === 'heal' ? 'Healing source' : 'Damage source'}
+          <label className="text-xs text-muted">
+            {healthSourceLabels[healthAction]}
             <select name="source" className={combatInput + ' mt-1 block w-full max-w-48'}
               defaultValue={healthAction === 'damage' && activeId === combatant.instanceId ? '' : activeId ?? ''}>
               <option value="">Unspecified</option>
               {sources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
-          </label>}
+          </label>
           <button className={combatButton} type="submit">Apply</button>
         </form>
       )}
