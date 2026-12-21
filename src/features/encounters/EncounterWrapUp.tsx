@@ -19,10 +19,12 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange, onNew
   const [error, setError] = useState('')
   const campaignId = encounter.campaign?.id
   const encodedId = campaignId && encodeURIComponent(campaignId)
-  const archived = archivedRevision !== null && archivedRevision === savedRevision
+  const archived = !dirty && archivedRevision !== null && archivedRevision === savedRevision
+  const needsArchive = Boolean(encodedId) && !archived
+  const canArchive = !dirty && !saving && savedRevision !== null
 
   async function archive() {
-    if (!encodedId || savedRevision === null || dirty || saving) return
+    if (!encodedId || !canArchive || savedRevision === null) return false
     setSaving(true)
     setError('')
     try {
@@ -39,12 +41,20 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange, onNew
         throw new Error('Could not archive encounter')
       } else {
         setArchivedRevision(savedRevision)
+        return true
       }
     } catch {
       setError('Couldn’t save to campaign history. Try again.')
     } finally {
       setSaving(false)
     }
+    return false
+  }
+
+  async function startNew() {
+    if (needsArchive && !(await archive())) return
+    confirmation.current?.close()
+    onNewEncounter()
   }
 
   return (
@@ -65,7 +75,7 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange, onNew
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={combatButton + ' border-gold-light text-gold-light'}
-              disabled={dirty || saving || savedRevision === null || archived} onClick={() => void archive()}>
+              disabled={!canArchive || archived} onClick={() => void archive()}>
               {saving ? 'Saving to campaign…' : archived ? 'Saved to campaign' : 'Save to campaign'}
             </button>
             <Link className={combatButton} to={`/story-tracker?campaign=${encodedId}`}>View in Story Tracker</Link>
@@ -77,24 +87,31 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange, onNew
       )}
       <div className="flex justify-end">
         <button type="button" className={combatButton + ' border-gold-light text-gold-light'}
-          aria-haspopup="dialog" disabled={saving} onClick={() => confirmation.current?.showModal()}>
+          aria-haspopup="dialog" disabled={saving} onClick={() => {
+            setError('')
+            confirmation.current?.showModal()
+          }}>
           New encounter
         </button>
       </div>
-      <dialog ref={confirmation} aria-labelledby="new-encounter-title" aria-describedby="new-encounter-description"
+      <dialog ref={confirmation} onCancel={(event) => { if (saving) event.preventDefault() }} aria-labelledby="new-encounter-title" aria-describedby="new-encounter-description"
         className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-card-line bg-night p-5 text-ivory shadow-2xl backdrop:bg-black/65">
         <h3 id="new-encounter-title" className="font-display text-3xl font-semibold">Start a new encounter?</h3>
         <p id="new-encounter-description" className="mt-2 text-sm text-muted">
-          The current encounter and its notes will be cleared from the tracker.
-          {encodedId && ' You can save them to the campaign before starting over.'}
+          {needsArchive
+            ? 'Save this encounter and its notes to the campaign before starting a new one.'
+            : 'The current encounter and its notes will be cleared from the tracker.'}
         </p>
+        {needsArchive && dirty && <p className="mt-2 text-sm text-gold-light">Choose Keep encounter to finish or cancel your note.</p>}
+        {needsArchive && !dirty && savedRevision === null && <p className="mt-2 text-sm text-muted">Return to the encounter if its progress needs to be saved again.</p>}
+        {error && <p className="mt-2 text-sm text-red-200" role="alert">{error}</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button type="button" className={combatButton + ' border-gold-light text-gold-light'}
-            onClick={() => confirmation.current?.close()}>Keep encounter</button>
-          <button type="button" className={combatButton} onClick={() => {
-            confirmation.current?.close()
-            onNewEncounter()
-          }}>Start new encounter</button>
+            disabled={saving} onClick={() => confirmation.current?.close()}>Keep encounter</button>
+          <button type="button" className={combatButton} disabled={needsArchive && !canArchive}
+            onClick={() => void startNew()}>
+            {saving ? 'Saving to campaign…' : needsArchive ? 'Save and start new encounter' : 'Start new encounter'}
+          </button>
         </div>
       </dialog>
     </>
