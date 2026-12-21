@@ -4,13 +4,16 @@ import { Link, Navigate, useOutletContext } from 'react-router'
 import encounterImage from '../assets/images/encounter-tracker.jpg'
 import { BrandMark } from '../components/BrandMark'
 import { SectionDivider } from '../components/SectionDivider'
+import { CombatantCard } from '../features/encounters/CombatantCard'
+import { EncounterNotes } from '../features/encounters/EncounterNotes'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
-import { emptyEncounter, highestCopyNumbers, loadEncounter, newCombatant, rollInitiative } from '../features/encounters/encounter'
-import type { Combatant, Monster } from '../features/encounters/encounter'
+import { advanceTurn, changeCombatant, emptyEncounter, highestCopyNumbers, loadEncounter, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
+import type { Combatant, CombatantChanges, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
 import '../styles/encounter.css'
 
-const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-gold-light px-5 py-2.5 text-sm font-bold text-night hover:bg-ivory disabled:opacity-50'
+const actionButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-bold text-night disabled:opacity-50'
+const primary = actionButton + ' bg-gold-light hover:bg-ivory'
 const secondary = 'back-link inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium'
 const field = 'w-full rounded-md border border-card-line bg-night px-2 py-2 text-ivory'
 
@@ -30,7 +33,10 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const [confirmClear, setConfirmClear] = useState(false)
   const [storageError, setStorageError] = useState(false)
   const { combatants, round, turn } = encounter
-  const active = combatants[turn]
+  const active = combatants[turn]?.currentHp !== 0 ? combatants[turn] : undefined
+  const rotation = [...combatants.slice(turn), ...combatants.slice(0, turn)].filter((combatant) => combatant.currentHp !== 0)
+  const next = round > 0 ? nextLivingTurn(encounter) : undefined
+  const advance = next !== undefined && next <= turn
   const copyCounts = new Map<string, number>()
   for (const { id } of combatants) copyCounts.set(id, (copyCounts.get(id) ?? 0) + 1)
 
@@ -66,11 +72,8 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     setPickerOpen(false)
   }
 
-  function updateCombatant(id: string, changes: Partial<Pick<Combatant, 'initiative' | 'currentHp' | 'customName'>>) {
-    setEncounter((current) => ({
-      ...current,
-      combatants: current.combatants.map((combatant) => combatant.instanceId === id ? { ...combatant, ...changes } : combatant),
-    }))
+  function updateCombatant(id: string, changes: CombatantChanges) {
+    setEncounter((current) => changeCombatant(current, id, changes))
   }
 
   function rollAllInitiative() {
@@ -84,23 +87,13 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   function start() {
     if (!canStart) return
     setConfirmClear(false)
-    setEncounter({
-      combatants: [...combatants].sort((left, right) => (right.initiative ?? 0) - (left.initiative ?? 0)),
-      round: 1,
-      turn: 0,
-    })
+    const ordered = [...combatants].sort((left, right) => (right.initiative ?? 0) - (left.initiative ?? 0))
+    setEncounter({ combatants: ordered, round: 1, turn: Math.max(0, ordered.findIndex((combatant) => combatant.currentHp !== 0)) })
   }
 
   function clearEncounter() {
     setConfirmClear(false)
     setEncounter(emptyEncounter)
-  }
-
-  function nextTurn() {
-    setEncounter((current) => {
-      const turnIndex = (current.turn + 1) % current.combatants.length
-      return { ...current, turn: turnIndex, round: current.round + (turnIndex === 0 ? 1 : 0) }
-    })
   }
 
   return (
@@ -185,31 +178,35 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           </>
         ) : (
           <>
-            <div className="my-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-card-line bg-night/90 p-4">
-              <div role="status">
-                <p className="text-sm text-gold-light">Round {round}</p>
-                <h2 className="font-display text-3xl font-semibold">{combatantLabel(active)}’s turn</h2>
+            <div className="mt-6 grid items-start gap-4 lg:grid-cols-[9.5rem_minmax(0,1fr)_14rem] xl:grid-cols-[11rem_minmax(0,1fr)_16rem]">
+              <aside aria-labelledby="initiative-title" className="min-w-0 rounded-lg border border-card-line bg-night/90 p-3">
+                <h2 id="initiative-title" className="font-display text-3xl font-semibold">Initiative</h2>
+                <ol aria-label="Initiative order" className="mt-3 space-y-2">
+                  {rotation.map((combatant) => (
+                    <li key={combatant.instanceId} aria-current={active?.instanceId === combatant.instanceId ? 'step' : undefined}
+                      className="flex min-w-0 items-center gap-2 rounded-md border border-card-line px-2 py-1.5 text-sm aria-[current=step]:border-gold-light aria-[current=step]:bg-gold/15">
+                      <span className="shrink-0 font-semibold text-gold-light">{combatant.initiative}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{combatantLabel(combatant)}</span>
+                    </li>
+                  ))}
+                </ol>
+                <div className="my-3" role="status">
+                  <p className="text-sm font-medium text-gold-light">Round {round}</p>
+                  <p className="text-sm [overflow-wrap:anywhere] text-muted">{active ? `${combatantLabel(active)}’s turn` : 'All combatants defeated'}</p>
+                </div>
+                <button type="button" className={(advance ? actionButton + ' bg-red-300 hover:bg-red-200' : primary) + ' w-full'}
+                  disabled={next === undefined} onClick={() => setEncounter(advanceTurn)}>
+                  {advance ? 'Advance' : 'Next turn'} <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </aside>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                {combatants.map((combatant) => (
+                  <CombatantCard key={combatant.instanceId} combatant={combatant} label={combatantLabel(combatant)}
+                    active={active?.instanceId === combatant.instanceId} onChange={(changes) => updateCombatant(combatant.instanceId, changes)} />
+                ))}
               </div>
-              <button type="button" className={primary} onClick={nextTurn}>Next turn <ArrowRight size={16} aria-hidden="true" /></button>
+              <EncounterNotes notes={encounter.notes ?? []} onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
             </div>
-            <ol aria-label="Initiative order" className="space-y-2">
-              {combatants.map((combatant, index) => (
-                <li key={combatant.instanceId} aria-current={index === turn ? 'step' : undefined}
-                  className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3 ${index === turn ? 'border-gold-light bg-gold/15' : 'border-card-line bg-night/90'}`}>
-                  <span className="min-w-8 text-center font-semibold text-gold-light" aria-label={`Initiative ${combatant.initiative}`}>{combatant.initiative}</span>
-                  <span className="min-w-28 flex-1 break-words font-display text-2xl font-semibold">{combatantLabel(combatant)}</span>
-                  <span className="text-sm text-muted">AC {combatant.ac ?? '—'}</span>
-                  <label className="flex items-center gap-2 text-sm text-muted">HP
-                    <input className={field + ' w-20'} type="number" min="0" step="1" aria-label={`Current HP for ${combatantLabel(combatant)}`} value={combatant.currentHp ?? ''}
-                      onChange={(event) => {
-                        const value = event.target.valueAsNumber
-                        updateCombatant(combatant.instanceId, { currentHp: Number.isSafeInteger(value) ? Math.max(0, value) : null })
-                      }} />
-                    {combatant.hp != null && <span>/ {combatant.hp}</span>}
-                  </label>
-                </li>
-              ))}
-            </ol>
             <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
               {confirmClear ? (
                 <>

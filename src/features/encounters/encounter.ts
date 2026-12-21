@@ -6,18 +6,39 @@ export interface Monster {
   initiativeModifier: number | null
 }
 
+export interface Condition {
+  id: string
+  name: string
+  rounds: number | null
+}
+
+export interface SpellSlot {
+  level: number
+  total: number
+  remaining: number
+}
+
+export interface EncounterNote {
+  id: string
+  text: string
+}
+
 export interface Combatant extends Monster {
   instanceId: string
   copyNumber: number
   customName?: string
   initiative: number | null
   currentHp: number | null
+  tempHp?: number
+  conditions?: Condition[]
+  spellSlots?: SpellSlot[]
 }
 
 export interface Encounter {
   combatants: Combatant[]
   round: number
   turn: number
+  notes?: EncounterNote[]
 }
 
 export const emptyEncounter: Encounter = { combatants: [], round: 0, turn: 0 }
@@ -31,7 +52,7 @@ export function loadEncounter(key: string): Encounter {
       (saved.round === 0 || saved.combatants.length > 0)) {
       const combatants: Combatant[] = saved.combatants
       const numbers = highestCopyNumbers(combatants)
-      return {
+      const restored: Encounter = {
         ...saved,
         combatants: combatants.map((combatant) => {
           if (Number.isSafeInteger(combatant.copyNumber) && combatant.copyNumber > 0) return combatant
@@ -40,6 +61,10 @@ export function loadEncounter(key: string): Encounter {
           return { ...combatant, copyNumber }
         }),
       }
+      if (restored.round > 0 && restored.combatants[restored.turn].currentHp === 0) {
+        restored.turn = nextLivingTurn(restored) ?? restored.turn
+      }
+      return restored
     }
   } catch {
     // Storage may be unavailable or contain data from an older format.
@@ -73,4 +98,58 @@ export function newCombatant(monster: Monster, copyNumber: number): Combatant {
 
 export function rollInitiative(modifier: Monster['initiativeModifier']): number {
   return Math.floor(Math.random() * 20) + 1 + (modifier ?? 0)
+}
+
+export function nextLivingTurn(encounter: Encounter): number | undefined {
+  const after = encounter.combatants.findIndex((combatant, index) => index > encounter.turn && combatant.currentHp !== 0)
+  if (after !== -1) return after
+  const first = encounter.combatants.findIndex((combatant) => combatant.currentHp !== 0)
+  return first === -1 ? undefined : first
+}
+
+export function advanceTurn(encounter: Encounter): Encounter {
+  const turn = nextLivingTurn(encounter)
+  if (turn === undefined) return encounter
+  if (turn > encounter.turn) return { ...encounter, turn }
+
+  return {
+    ...encounter,
+    turn,
+    round: encounter.round + 1,
+    combatants: encounter.combatants.map((combatant) => ({
+      ...combatant,
+      conditions: combatant.conditions?.flatMap((condition) => {
+        if (condition.rounds === null) return [condition]
+        return condition.rounds > 1 ? [{ ...condition, rounds: condition.rounds - 1 }] : []
+      }),
+    })),
+  }
+}
+
+export type CombatantChanges = Partial<Pick<Combatant,
+  'initiative' | 'currentHp' | 'customName' | 'tempHp' | 'hp' | 'ac' | 'conditions' | 'spellSlots'
+>>
+
+export function changeCombatant(encounter: Encounter, id: string, changes: CombatantChanges): Encounter {
+  const combatants = encounter.combatants.map((combatant) =>
+    combatant.instanceId === id ? { ...combatant, ...changes } : combatant)
+  const updated = { ...encounter, combatants }
+  if (encounter.round === 0 || combatants[encounter.turn]?.currentHp !== 0) return updated
+
+  if (encounter.combatants[encounter.turn]?.currentHp !== 0) return advanceTurn(updated)
+  return { ...updated, turn: nextLivingTurn(updated) ?? encounter.turn }
+}
+
+export function applyHealthAction(combatant: Combatant, action: 'damage' | 'temp' | 'heal', amount: number): CombatantChanges {
+  const tempHp = combatant.tempHp ?? 0
+  if (action === 'temp') return { tempHp: Math.max(tempHp, amount) }
+  if (combatant.currentHp === null) return {}
+  if (action === 'heal') {
+    if (combatant.hp === null) return {}
+    return { currentHp: Math.min(combatant.hp, combatant.currentHp + amount) }
+  }
+  return {
+    tempHp: Math.max(0, tempHp - amount),
+    currentHp: Math.max(0, combatant.currentHp - Math.max(0, amount - tempHp)),
+  }
 }
