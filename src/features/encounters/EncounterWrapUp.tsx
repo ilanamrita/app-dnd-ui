@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { EncounterNoteEditor } from './EncounterNotes'
+import { EncounterCombatLog } from './EncounterCombatLog'
 import { EncounterOutcome } from './EncounterOutcome'
 import { combatButton } from './combatStyles'
 import type { Encounter, EncounterNote } from './encounter'
@@ -50,6 +51,7 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange }: {
         <h2 className="font-display text-4xl font-semibold">Encounter complete</h2>
         <p className="mt-2 text-muted">All monsters defeated · Round {encounter.round}</p>
         <EncounterOutcome encounter={encounter} />
+        <EncounterCombatLog entries={encounter.combatLog} />
       </section>
       <section className="rounded-lg border border-card-line bg-night/90 p-5">
         <h3 className="font-display text-3xl font-semibold">Encounter notes</h3>
@@ -64,7 +66,7 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange }: {
               disabled={dirty || saving || savedRevision === null || archived} onClick={() => void archive()}>
               {saving ? 'Saving to campaign…' : archived ? 'Saved to campaign' : 'Save to campaign'}
             </button>
-            <Link className={combatButton} to={`/create?history=${encodedId}`}>View campaign history</Link>
+            <Link className={combatButton} to={`/story-tracker?campaign=${encodedId}`}>View in Story Tracker</Link>
           </div>
           {dirty && <p className="text-sm text-muted">Finish or cancel your note before saving to the campaign.</p>}
           {archived && <p className="text-sm text-gold-light" role="status">Saved to {encounter.campaign?.name}.</p>}

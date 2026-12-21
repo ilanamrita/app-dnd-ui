@@ -9,9 +9,9 @@ import { CombatantCard } from '../features/encounters/CombatantCard'
 import { EncounterNotes } from '../features/encounters/EncounterNotes'
 import { EncounterWrapUp } from '../features/encounters/EncounterWrapUp'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
-import { advanceTurn, changeCombatant, emptyEncounter, encounterComplete, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
+import { advanceTurn, applyHealthAction, changeCombatant, emptyEncounter, encounterComplete, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
 import { useEncounterSave } from '../features/encounters/useEncounterSave'
-import type { Campaign, Combatant, CombatantChanges, Monster } from '../features/encounters/encounter'
+import type { Campaign, Combatant, CombatantChanges, HealthAction, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
 import '../styles/encounter.css'
 
@@ -84,6 +84,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     return combatant.customName?.trim() || defaultLabel(combatant)
   }
 
+  const damageSources = round > 0 ? combatants.map((card) => ({ id: card.instanceId, label: combatantLabel(card) })) : []
   const canStart = combatants.length > 0 && combatants.every((combatant) => combatant.initiative !== null)
 
   function addMonsters(monsters: Monster[]) {
@@ -101,6 +102,33 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
 
   function updateCombatant(id: string, changes: CombatantChanges) {
     setEncounter((current) => changeCombatant(current, id, changes))
+  }
+
+  function recordHealthAction(targetId: string, action: HealthAction, amount: number, sourceId: string) {
+    const eventId = crypto.randomUUID()
+    setEncounter((current) => {
+      const target = current.combatants.find((card) => card.instanceId === targetId)
+      if (!target || encounterComplete(current)) return current
+      const source = current.combatants.find((card) => card.instanceId === sourceId)
+      const changes = applyHealthAction(target, action, amount)
+      const hpGained = (changes.currentHp ?? target.currentHp ?? 0) - (target.currentHp ?? 0)
+      const tempHp = changes.tempHp ?? target.tempHp ?? 0
+      const targetName = combatantLabel(target)
+      let text: string
+      if (action === 'damage') {
+        text = source ? `${combatantLabel(source)} hits ${targetName} for ${amount} damage.`
+          : `${targetName} takes ${amount} damage.`
+        if (target.currentHp !== 0 && changes.currentHp === 0) text += ` ${targetName} drops to 0 HP.`
+      } else if (action === 'heal' && hpGained > 0) {
+        text = `${targetName} regains ${hpGained} HP.`
+      } else if (action === 'temp' && tempHp > (target.tempHp ?? 0)) {
+        text = `${targetName} now has ${tempHp} temporary HP.`
+      } else {
+        return current
+      }
+      const updated = changeCombatant(current, targetId, changes)
+      return { ...updated, combatLog: [...(current.combatLog ?? []), { id: eventId, round: current.round, text }] }
+    })
   }
 
   function rollAllInitiative() {
@@ -282,7 +310,9 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                 <div className="grid min-w-0 gap-3 @min-[32rem]:grid-cols-2">
                   {combatants.map((combatant) => (
                     <CombatantCard key={combatant.instanceId} combatant={combatant} label={combatantLabel(combatant)}
-                      active={active?.instanceId === combatant.instanceId} onChange={(changes) => updateCombatant(combatant.instanceId, changes)} />
+                      active={active?.instanceId === combatant.instanceId} activeId={active?.instanceId} sources={damageSources}
+                      onHealthAction={(action, amount, sourceId) => recordHealthAction(combatant.instanceId, action, amount, sourceId)}
+                      onChange={(changes) => updateCombatant(combatant.instanceId, changes)} />
                   ))}
                 </div>
               </div>

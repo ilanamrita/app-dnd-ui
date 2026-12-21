@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { EncounterCombatLog } from './EncounterCombatLog'
 import { EncounterOutcome } from './EncounterOutcome'
 import { combatButton } from './combatStyles'
 import type { Encounter } from './encounter'
@@ -10,7 +11,7 @@ interface HistoryPage {
   hasMore: boolean
 }
 
-export function CampaignHistory({ campaignId }: { campaignId: string }) {
+export function CampaignHistory({ campaignId, backTo = '/create' }: { campaignId: string; backTo?: string }) {
   const [page, setPage] = useState<HistoryPage | null>(null)
   const [offset, setOffset] = useState(0)
   const [retry, setRetry] = useState(0)
@@ -45,7 +46,7 @@ export function CampaignHistory({ campaignId }: { campaignId: string }) {
 
   return (
     <section className="mt-6 space-y-4" aria-labelledby="history-title">
-      <Link className={combatButton} to="/create">Back to campaigns</Link>
+      <Link className={combatButton} to={backTo}>Back to campaigns</Link>
       <div>
         <h2 id="history-title" className="font-display text-4xl font-semibold">Campaign history</h2>
         {page && <p className="mt-1 text-gold-light">{page.campaignName}</p>}
@@ -65,6 +66,7 @@ export function CampaignHistory({ campaignId }: { campaignId: string }) {
             <span className="ml-2 font-normal text-muted">· Round {encounter.round} · All monsters defeated</span>
           </summary>
           <EncounterOutcome encounter={encounter} />
+          <EncounterCombatLog entries={encounter.combatLog} />
           <h3 className="mt-4 text-sm font-semibold text-gold-light">Encounter notes</h3>
           {encounter.notes?.length ? (
             <ul className="mt-2 space-y-2">

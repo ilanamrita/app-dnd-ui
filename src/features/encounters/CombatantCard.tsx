@@ -1,8 +1,7 @@
 import { Heart, Shield, Skull } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { applyHealthAction } from './encounter'
-import type { Combatant, CombatantChanges, SpellSlot } from './encounter'
+import type { Combatant, CombatantChanges, HealthAction, SpellSlot } from './encounter'
 import { combatButton, combatInput } from './combatStyles'
 
 const conditionNames = [
@@ -15,6 +14,9 @@ interface CombatantCardProps {
   combatant: Combatant
   label: string
   active: boolean
+  sources: { id: string; label: string }[]
+  activeId?: string
+  onHealthAction: (action: HealthAction, amount: number, sourceId: string) => void
   onChange: (changes: CombatantChanges) => void
 }
 
@@ -23,7 +25,7 @@ function wholeNumber(value: string, min: number): number | null {
   return value.trim() && Number.isSafeInteger(parsed) && parsed >= min ? parsed : null
 }
 
-export function CombatantCard({ combatant, label, active, onChange }: CombatantCardProps) {
+export function CombatantCard({ combatant, label, active, sources, activeId, onHealthAction, onChange }: CombatantCardProps) {
   const [healthAction, setHealthAction] = useState<(typeof healthActions)[number][0] | null>(null)
   const [conditionType, setConditionType] = useState('')
   const [timed, setTimed] = useState(true)
@@ -33,9 +35,10 @@ export function CombatantCard({ combatant, label, active, onChange }: CombatantC
 
   function changeHealth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const amount = wholeNumber(String(new FormData(event.currentTarget).get('amount') ?? ''), 1)
+    const values = new FormData(event.currentTarget)
+    const amount = wholeNumber(String(values.get('amount') ?? ''), 1)
     if (amount === null || healthAction === null) return
-    onChange(applyHealthAction(combatant, healthAction, amount))
+    onHealthAction(healthAction, amount, String(values.get('source') ?? ''))
     setHealthAction(null)
   }
 
@@ -116,6 +119,13 @@ export function CombatantCard({ combatant, label, active, onChange }: CombatantC
           <label className="text-xs text-muted">{healthActions.find(([action]) => action === healthAction)?.[1]} amount
             <input className={combatInput + ' mt-1 block w-24'} name="amount" type="number" min="1" step="1" autoFocus required />
           </label>
+          {healthAction === 'damage' && <label className="text-xs text-muted">Damage source
+            <select name="source" className={combatInput + ' mt-1 block w-full max-w-48'}
+              defaultValue={activeId === combatant.instanceId ? '' : activeId ?? ''}>
+              <option value="">Unspecified</option>
+              {sources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>}
           <button className={combatButton} type="submit">Apply</button>
         </form>
       )}

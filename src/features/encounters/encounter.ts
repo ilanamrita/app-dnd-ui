@@ -12,6 +12,14 @@ export interface Condition {
   rounds: number | null
 }
 
+export type HealthAction = 'damage' | 'temp' | 'heal'
+
+export interface CombatEvent {
+  id: string
+  round: number
+  text: string
+}
+
 export interface SpellSlot {
   level: number
   total: number
@@ -47,6 +55,7 @@ export interface Encounter {
   round: number
   turn: number
   notes?: EncounterNote[]
+  combatLog?: CombatEvent[]
   campaign?: Campaign
 }
 
@@ -150,7 +159,7 @@ export function changeCombatant(encounter: Encounter, id: string, changes: Comba
   return { ...updated, turn: nextLivingTurn(updated) ?? encounter.turn }
 }
 
-export function applyHealthAction(combatant: Combatant, action: 'damage' | 'temp' | 'heal', amount: number): CombatantChanges {
+export function applyHealthAction(combatant: Combatant, action: HealthAction, amount: number): CombatantChanges {
   const tempHp = combatant.tempHp ?? 0
   if (action === 'temp') return { tempHp: Math.max(tempHp, amount) }
   if (combatant.currentHp === null) return {}

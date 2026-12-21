@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { PlayerCharactersPage } from './pages/PlayerCharactersPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { StoryTrackerPage } from './pages/StoryTrackerPage'
 import { SectionPage } from './pages/SectionPage'
 
 export function App() {
@@ -21,11 +22,12 @@ export function App() {
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route element={<SessionGate />}>
           <Route path="dashboard" element={<HomePage />} />
+          <Route path="story-tracker" element={<StoryTrackerPage />} />
           <Route path="encounter-tracker" element={<EncounterPage />} />
           <Route path="create" element={<CampaignPage />} />
           <Route path="my-character" element={<PlayerCharactersPage />} />
           <Route path="timeline" element={<Navigate to="/create" replace />} />
-          {dashboardCards.filter(({ route }) => route !== '/encounter-tracker' && route !== '/create' && route !== '/my-character').map(({ route, title, image, icon, userType }) => (
+          {dashboardCards.filter(({ route }) => route !== '/encounter-tracker' && route !== '/create' && route !== '/my-character' && route !== '/story-tracker').map(({ route, title, image, icon, userType }) => (
             <Route
               key={route}
               path={route}

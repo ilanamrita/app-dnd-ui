@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { combatButton, combatInput } from './combatStyles'
 import type { Campaign } from './encounter'
 
-export function CampaignPicker({ onSelect }: { onSelect: (id: string) => void }) {
+export function CampaignPicker({ onSelect, buttonLabel = 'Load party' }: { onSelect: (id: string) => void; buttonLabel?: string }) {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
   const [error, setError] = useState(false)
 
@@ -41,7 +41,7 @@ export function CampaignPicker({ onSelect }: { onSelect: (id: string) => void })
           {campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}
         </select>
       </label>
-      <button type="submit" className={combatButton}>Load party</button>
+      <button type="submit" className={combatButton}>{buttonLabel}</button>
     </form>
   )
 }
