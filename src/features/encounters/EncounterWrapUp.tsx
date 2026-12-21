@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { EncounterNoteEditor } from './EncounterNotes'
 import { EncounterCombatLog } from './EncounterCombatLog'
@@ -6,11 +6,13 @@ import { EncounterOutcome } from './EncounterOutcome'
 import { combatButton } from './combatStyles'
 import type { Encounter, EncounterNote } from './encounter'
 
-export function EncounterWrapUp({ encounter, savedRevision, onNotesChange }: {
+export function EncounterWrapUp({ encounter, savedRevision, onNotesChange, onNewEncounter }: {
   encounter: Encounter
   savedRevision: number | null
   onNotesChange: (notes: EncounterNote[]) => void
+  onNewEncounter: () => void
 }) {
+  const confirmation = useRef<HTMLDialogElement>(null)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [archivedRevision, setArchivedRevision] = useState<number | null>(null)
@@ -73,6 +75,28 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange }: {
           {error && <p className="text-sm text-red-200" role="alert">{error}</p>}
         </div>
       )}
+      <div className="flex justify-end">
+        <button type="button" className={combatButton + ' border-gold-light text-gold-light'}
+          aria-haspopup="dialog" disabled={saving} onClick={() => confirmation.current?.showModal()}>
+          New encounter
+        </button>
+      </div>
+      <dialog ref={confirmation} aria-labelledby="new-encounter-title" aria-describedby="new-encounter-description"
+        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-card-line bg-night p-5 text-ivory shadow-2xl backdrop:bg-black/65">
+        <h3 id="new-encounter-title" className="font-display text-3xl font-semibold">Start a new encounter?</h3>
+        <p id="new-encounter-description" className="mt-2 text-sm text-muted">
+          The current encounter and its notes will be cleared from the tracker.
+          {encodedId && ' You can save them to the campaign before starting over.'}
+        </p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button type="button" className={combatButton + ' border-gold-light text-gold-light'}
+            onClick={() => confirmation.current?.close()}>Keep encounter</button>
+          <button type="button" className={combatButton} onClick={() => {
+            confirmation.current?.close()
+            onNewEncounter()
+          }}>Start new encounter</button>
+        </div>
+      </dialog>
     </>
   )
 }

@@ -286,17 +286,8 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
             </>
           ) : complete ? (
             <div className="mx-auto mt-6 max-w-2xl space-y-4">
-              <EncounterWrapUp encounter={encounter} savedRevision={savedRevision}
+              <EncounterWrapUp encounter={encounter} savedRevision={savedRevision} onNewEncounter={clearEncounter}
                 onNotesChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {confirmClear ? (
-                  <>
-                    <p className="text-sm text-muted">Clear this encounter and its notes?</p>
-                    <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep encounter</button>
-                    <button type="button" className={primary} onClick={clearEncounter}>Clear encounter</button>
-                  </>
-                ) : <button type="button" className={primary} onClick={() => setConfirmClear(true)}>New encounter</button>}
-              </div>
             </div>
           ) : (
             <>
