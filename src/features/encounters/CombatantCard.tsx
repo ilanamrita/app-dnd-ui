@@ -9,7 +9,7 @@ const conditionNames = [
   'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious',
 ]
 const healthActions = [['damage', 'Damage'], ['temp', 'Temp HP'], ['heal', 'Heal']] as const
-const healthSourceLabels = { damage: 'Damage source', temp: 'Temporary HP source', heal: 'Healing source' }
+const healthSourceLabels = { temp: 'Temporary HP source', heal: 'Healing source' }
 
 interface CombatantCardProps {
   combatant: Combatant
@@ -40,7 +40,8 @@ export function CombatantCard({ combatant, label, active, sources, activeId, onH
     const values = new FormData(event.currentTarget)
     const amount = wholeNumber(String(values.get('amount') ?? ''), 1)
     if (amount === null || healthAction === null) return
-    onHealthAction(healthAction, amount, String(values.get('source') ?? ''))
+    const sourceId = healthAction === 'damage' ? activeId ?? '' : String(values.get('source') ?? '')
+    onHealthAction(healthAction, amount, sourceId)
     setHealthAction(null)
   }
 
@@ -53,6 +54,11 @@ export function CombatantCard({ combatant, label, active, sources, activeId, onH
     onChange({ conditions: [...conditions, { id: crypto.randomUUID(), name, rounds }] }, String(values.get('source') ?? ''))
     setConditionSource(null)
     event.currentTarget.reset()
+    const details = event.currentTarget.closest('details')
+    if (details) {
+      details.open = false
+      details.querySelector('summary')?.focus()
+    }
     setConditionType('')
     setTimed(true)
   }
@@ -122,14 +128,14 @@ export function CombatantCard({ combatant, label, active, sources, activeId, onH
           <label className="text-xs text-muted">{healthActions.find(([action]) => action === healthAction)?.[1]} amount
             <input className={combatInput + ' mt-1 block w-24'} name="amount" type="number" min="1" step="1" autoFocus required />
           </label>
-          <label className="text-xs text-muted">
+          {healthAction !== 'damage' && <label className="text-xs text-muted">
             {healthSourceLabels[healthAction]}
             <select name="source" className={combatInput + ' mt-1 block w-full max-w-48'}
-              defaultValue={healthAction === 'damage' && activeId === combatant.instanceId ? '' : activeId ?? ''}>
+              defaultValue={activeId ?? ''}>
               <option value="">Unspecified</option>
               {sources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
-          </label>
+          </label>}
           <button className={combatButton} type="submit">Apply</button>
         </form>
       )}
