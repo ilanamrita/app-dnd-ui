@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { dashboardCards } from './config/dashboard'
 import { AppLayout } from './layouts/AppLayout'
 import { SessionGate } from './layouts/SessionGate'
+import { CampaignPage } from './pages/CampaignPage'
 import { EncounterPage } from './pages/EncounterPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { HomePage } from './pages/HomePage'
@@ -20,8 +21,9 @@ export function App() {
         <Route element={<SessionGate />}>
           <Route path="dashboard" element={<HomePage />} />
           <Route path="encounter-tracker" element={<EncounterPage />} />
+          <Route path="create" element={<CampaignPage />} />
           <Route path="timeline" element={<Navigate to="/create" replace />} />
-          {dashboardCards.filter(({ route }) => route !== '/encounter-tracker').map(({ route, title, image, icon, userType }) => (
+          {dashboardCards.filter(({ route }) => route !== '/encounter-tracker' && route !== '/create').map(({ route, title, image, icon, userType }) => (
             <Route
               key={route}
               path={route}

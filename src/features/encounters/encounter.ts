@@ -35,11 +35,19 @@ export interface Combatant extends Monster {
   spellSlots?: SpellSlot[]
 }
 
+export interface Campaign {
+  id: string
+  name: string
+  partyName: string
+  playerCount: number
+}
+
 export interface Encounter {
   combatants: Combatant[]
   round: number
   turn: number
   notes?: EncounterNote[]
+  campaign?: Campaign
 }
 
 export const emptyEncounter: Encounter = { combatants: [], round: 0, turn: 0 }

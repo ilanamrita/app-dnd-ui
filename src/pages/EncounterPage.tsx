@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, LockKeyhole, Plus, Swords, UserRound, X } from 'lucide-react'
-import { useState } from 'react'
-import { Link, Navigate, useOutletContext } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, useOutletContext, useSearchParams } from 'react-router'
 import encounterImage from '../assets/images/encounter-tracker.jpg'
 import { BrandMark } from '../components/BrandMark'
 import { SectionDivider } from '../components/SectionDivider'
@@ -10,7 +10,7 @@ import { MonsterPicker } from '../features/encounters/MonsterPicker'
 import { PlayerEntry } from '../features/encounters/PlayerEntry'
 import { advanceTurn, changeCombatant, emptyEncounter, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
 import { useEncounterSave } from '../features/encounters/useEncounterSave'
-import type { Combatant, CombatantChanges, Monster } from '../features/encounters/encounter'
+import type { Campaign, Combatant, CombatantChanges, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
 import '../styles/encounter.css'
 
@@ -31,10 +31,40 @@ export function EncounterPage() {
 
 function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const { encounter, setEncounter, status, retry, reload } = useEncounterSave(storageKey)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const campaignId = searchParams.get('campaign')
+  const [campaignError, setCampaignError] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [playerEntryOpen, setPlayerEntryOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
-  const { combatants, round, turn } = encounter
+  const { combatants, round, turn, campaign } = encounter
+  const canLoadCampaign = Boolean(campaignId && !campaign && combatants.length === 0 && status === 'ready')
+
+  useEffect(() => {
+    if (!campaignId || !canLoadCampaign) return
+    const controller = new AbortController()
+
+    async function loadCampaign(id: string) {
+      try {
+        const response = await fetch('/api/campaigns/' + encodeURIComponent(id), { signal: controller.signal })
+        if (!response.ok) throw new Error('Campaign unavailable')
+        const result: { campaign: Campaign; players: Monster[] } = await response.json()
+        if (controller.signal.aborted) return
+        const additions = result.players.map((player): Combatant => ({
+          ...newCombatant({ ...player, id: 'player:' + player.id }, 1), kind: 'player',
+        }))
+        setEncounter((current) => current.combatants.length || current.campaign ? current
+          : { ...current, campaign: result.campaign, combatants: additions })
+        setSearchParams({}, { replace: true })
+      } catch {
+        if (!controller.signal.aborted) setCampaignError(true)
+      }
+    }
+
+    void loadCampaign(campaignId)
+    return () => controller.abort()
+  }, [campaignId, canLoadCampaign, setEncounter, setSearchParams])
+
   const active = combatants[turn]?.currentHp !== 0 ? combatants[turn] : undefined
   const rotation = [...combatants.slice(turn), ...combatants.slice(0, turn)].filter((combatant) => combatant.currentHp !== 0)
   const next = round > 0 ? nextLivingTurn(encounter) : undefined
@@ -84,7 +114,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   }
 
   function rollAllInitiative() {
-    const rolled = combatants.map((combatant) => ({
+    const rolled = combatants.map((combatant) => campaign && combatant.kind === 'player' ? combatant : ({
       ...combatant,
       initiative: rollInitiative(combatant.initiativeModifier),
     }))
@@ -95,7 +125,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     if (!canStart) return
     setConfirmClear(false)
     const ordered = [...combatants].sort((left, right) => (right.initiative ?? 0) - (left.initiative ?? 0))
-    setEncounter({ combatants: ordered, round: 1, turn: Math.max(0, ordered.findIndex((combatant) => combatant.currentHp !== 0)) })
+    setEncounter({ ...encounter, combatants: ordered, round: 1, turn: Math.max(0, ordered.findIndex((combatant) => combatant.currentHp !== 0)) })
   }
 
   function clearEncounter() {
@@ -113,6 +143,14 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
         <div className="text-center">
           <SectionDivider />
           <h1 className="mt-3 font-display text-5xl font-semibold sm:text-7xl">Encounters</h1>
+          {campaign && <p className="mt-2 text-gold-light">{campaign.name} · {campaign.partyName}</p>}
+          {campaignId && campaign?.id !== campaignId && status === 'ready' && (
+            <div className="mt-3 text-sm text-muted" role="status">
+              <p>{campaignError ? 'Couldn’t load this campaign.' : canLoadCampaign ? 'Loading campaign party…'
+                : 'A saved encounter is already open. End or clear it before opening a different campaign.'}</p>
+              <Link to="/create" className="mt-2 inline-block text-gold-light underline">Back to campaigns</Link>
+            </div>
+          )}
         </div>
         {status === 'saving' && <p role="status" className="mt-3 text-center text-sm text-muted">Saving encounter…</p>}
         {status === 'ready' && combatants.length > 0 && <p role="status" className="mt-3 text-center text-sm text-muted">Encounter saved</p>}
@@ -122,7 +160,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
         {status === 'conflict' && <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-gold-light" role="status">
           Another browser saved a newer version. <button type="button" className={secondary} onClick={reload}>Discard unsaved changes and reload</button>
         </div>}
-        {status === 'loading' ? <p role="status" className="my-8 text-center text-muted">Loading saved encounter…</p>
+        {(status === 'loading' || (canLoadCampaign && !campaignError)) ? <p role="status" className="my-8 text-center text-muted">Loading saved encounter…</p>
           : status === 'load-error' ? <div className="my-8 space-y-3 text-center" role="status">
             <p>Couldn’t load your saved encounter.</p>
             <button type="button" className={secondary} onClick={reload}>Retry loading</button>
@@ -166,10 +204,10 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                           onChange={(event) => updateCombatant(combatant.instanceId, { customName: event.target.value })} />
                       </label>
                       <div className="mt-3 flex items-end gap-2">
-                        <button type="button" className={secondary} onClick={() => updateCombatant(combatant.instanceId, { initiative: rollInitiative(modifier) })}>
+                        {(!campaign || combatant.kind !== 'player') && <button type="button" className={secondary} onClick={() => updateCombatant(combatant.instanceId, { initiative: rollInitiative(modifier) })}>
                           <BrandMark compact />{modifier == null || modifier === 0 ? 'd20' : `d20 ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`}
-                        </button>
-                        <label className="min-w-0 flex-1 text-xs text-muted">Initiative
+                        </button>}
+                        <label className="min-w-0 flex-1 text-xs text-muted">{campaign && combatant.kind === 'player' ? 'Enter player initiative' : 'Initiative'}
                           <input className={field + ' mt-1'} type="number" step="1" aria-label={`Initiative for ${combatantLabel(combatant)}`} value={combatant.initiative ?? ''}
                             onChange={(event) => {
                               const value = event.target.valueAsNumber
@@ -194,9 +232,11 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                 )
               )}
               {!canStart && <p className="text-sm text-muted">{combatants.length ? 'Set initiative for every combatant to start.' : 'Add at least one combatant to start.'}</p>}
-              {combatants.length > 0 && (
+              {campaign && round === 0 && <p className="text-sm text-muted">Enter player initiative manually before starting.</p>}
+              {campaign && round === 0 && !combatants.length && <button type="button" className={secondary} onClick={clearEncounter}>Clear campaign setup</button>}
+              {combatants.some((combatant) => !campaign || combatant.kind !== 'player') && (
                 <button type="button" className={secondary} onClick={rollAllInitiative}>
-                  <BrandMark compact />Roll All Initiative
+                  <BrandMark compact />{campaign ? 'Roll Monster Initiative' : 'Roll All Initiative'}
                 </button>
               )}
               <button type="button" className={primary} disabled={!canStart} onClick={start}>Start</button>
