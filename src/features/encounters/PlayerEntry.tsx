@@ -9,12 +9,22 @@ interface PlayerEntryProps {
   onClose: () => void
 }
 
+interface Party {
+  id: string
+  name: string
+  playerIds: string[]
+}
+
 const endpoint = '/api/encounters/players'
+const partyEndpoint = '/api/encounters/parties'
 
 export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [players, setPlayers] = useState<Monster[]>([])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [parties, setParties] = useState<Party[]>([])
+  const [partyStatus, setPartyStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [partyName, setPartyName] = useState('')
   const selected = players.filter((player) => selectedIds.includes(player.id))
   const allSelected = players.length > 0 && selected.length === players.length
   const [rosterStatus, setRosterStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -30,22 +40,23 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
     if (modal && !modal.open) modal.showModal()
     const controller = new AbortController()
 
-    async function loadRoster() {
+    async function loadList<T>(url: string, setItems: (items: T[]) => void, setStatus: (value: 'ready' | 'error') => void) {
       try {
-        const response = await fetch(endpoint, { signal: controller.signal })
-        if (!response.ok) throw new Error('Roster unavailable')
-        const roster = await response.json()
-        if (!Array.isArray(roster)) throw new Error('Unexpected roster response')
+        const response = await fetch(url, { signal: controller.signal })
+        if (!response.ok) throw new Error('List unavailable')
+        const items = await response.json()
+        if (!Array.isArray(items)) throw new Error('Unexpected list response')
         if (!controller.signal.aborted) {
-          setPlayers(roster)
-          setRosterStatus('ready')
+          setItems(items)
+          setStatus('ready')
         }
       } catch {
-        if (!controller.signal.aborted) setRosterStatus('error')
+        if (!controller.signal.aborted) setStatus('error')
       }
     }
 
-    void loadRoster()
+    void loadList(endpoint, setPlayers, setRosterStatus)
+    void loadList(partyEndpoint, setParties, setPartyStatus)
     return () => controller.abort()
   }, [])
 
@@ -84,6 +95,32 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
       ...newCombatant({ ...player, id: 'player:' + player.id }, 1),
       kind: 'player',
     })))
+  }
+
+  async function saveParty(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const name = partyName.trim()
+    if (!name || selected.length === 0) return
+
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch(partyEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, playerIds: selected.map((player) => player.id) }),
+      })
+      if (!response.ok) throw new Error('Could not save party')
+      const party: Party = await response.json()
+      setParties((current) => [...current, party].sort((left, right) => left.name.localeCompare(right.name)))
+      setPartyName('')
+      setNotice(`${party.name} saved.`)
+    } catch {
+      setError('Couldn’t save this party. If its characters changed, reopen the roster and try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function submitPlayer(event: FormEvent<HTMLFormElement>) {
@@ -136,6 +173,33 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
     <dialog ref={dialog} onClose={onClose} onCancel={(event) => { if (saving) event.preventDefault() }} aria-labelledby="add-player-title"
       className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-card-line bg-night p-5 text-ivory shadow-2xl backdrop:bg-black/75 sm:p-8">
       <h2 id="add-player-title" className="font-display text-4xl font-semibold">Add player</h2>
+      <section className="mt-4 border-b border-card-line/60 pb-4" aria-labelledby="saved-parties-title">
+        <h3 id="saved-parties-title" className="text-sm font-semibold text-gold-light">Saved parties</h3>
+        {partyStatus === 'loading' && <p className="mt-2 text-sm text-muted" role="status">Loading parties…</p>}
+        {partyStatus === 'error' && <p className="mt-2 text-sm text-muted" role="status">Couldn’t load saved parties. Reopen the roster to retry.</p>}
+        {partyStatus === 'ready' && parties.length === 0 && <p className="mt-2 text-sm text-muted">Select characters below to save a party.</p>}
+        {parties.length > 0 && (
+          <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto">
+            {parties.map((party) => {
+              const members = players.filter((player) => party.playerIds.includes(player.id))
+              const missing = party.playerIds.length - members.length
+              return (
+                <li key={party.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-card-line/60 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-medium">{party.name}</p>
+                    {rosterStatus === 'ready' && <p className="mt-1 break-words text-xs text-muted">
+                      {members.length > 0 ? members.map((member) => member.name).join(', ') : 'No saved characters available'}
+                      {missing > 0 && ` · ${missing} removed from roster`}
+                    </p>}
+                  </div>
+                  <button type="button" className={combatButton} aria-label={`Add party ${party.name}`}
+                    disabled={saving || members.length === 0} onClick={() => addFromRoster(members)}>Add party</button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
       <section className="mt-4 border-b border-card-line/60 pb-4" aria-labelledby="player-roster-title">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="player-roster-title" className="text-sm font-semibold text-gold-light">Saved characters</h3>
@@ -181,6 +245,15 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
             onClick={() => addFromRoster(selected)}>
             Add selected{selected.length > 0 && ` (${selected.length})`}
           </button>
+        )}
+        {selected.length > 0 && partyStatus === 'ready' && (
+          <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={saveParty}>
+            <label className="grid min-w-40 flex-1 gap-1 text-sm text-muted">Party name
+              <input className={combatInput + ' w-full'} value={partyName} maxLength={100} required disabled={saving}
+                onChange={(event) => setPartyName(event.target.value)} />
+            </label>
+            <button type="submit" className={combatButton} disabled={saving || !partyName.trim()}>Save party</button>
+          </form>
         )}
         {confirmDelete && <div className="mt-3 rounded-md border border-card-line p-3 text-sm">
           <p>Remove {confirmDelete.name} from the roster?</p>
