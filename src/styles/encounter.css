@@ -1,0 +1,37 @@
+.encounter-chest-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: min(57vw, 15rem);
+  aspect-ratio: 2 / 1;
+  place-items: center;
+  border: 3px solid #a17847;
+  border-radius: 44% 44% 12% 12% / 42% 42% 14% 14%;
+  background:
+    linear-gradient(180deg, #bd8a52 0%, transparent 10%, #120b07aa 42%, #a97f49 43% 49%, transparent 50%),
+    repeating-linear-gradient(0deg, #523019 0 13px, #392315 14px, #573922 17px);
+  box-shadow: inset 8px 0 #302018, inset -8px 0 #302018, 0 8px 0 #332418, 0 14px 28px #0009;
+  transition: filter 180ms ease;
+}
+
+.encounter-chest-art::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 15%;
+  border-inline: 5px double #b68d5b;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #f5be7615, transparent);
+  content: '';
+}
+
+.encounter-chest-art svg {
+  margin-top: 8%;
+  border: 1px solid #ba8f58;
+  border-radius: 0.3rem;
+  background: #332418;
+  padding: 4px;
+}
+
+.encounter-chest:hover .encounter-chest-art {
+  filter: brightness(1.2);
+}
