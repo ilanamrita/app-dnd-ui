@@ -17,7 +17,7 @@ interface CombatantCardProps {
   sources: { id: string; label: string }[]
   activeId?: string
   onHealthAction: (action: HealthAction, amount: number, sourceId: string) => void
-  onChange: (changes: CombatantChanges) => void
+  onChange: (changes: CombatantChanges, conditionSourceId?: string) => void
 }
 
 function wholeNumber(value: string, min: number): number | null {
@@ -28,6 +28,7 @@ function wholeNumber(value: string, min: number): number | null {
 export function CombatantCard({ combatant, label, active, sources, activeId, onHealthAction, onChange }: CombatantCardProps) {
   const [healthAction, setHealthAction] = useState<(typeof healthActions)[number][0] | null>(null)
   const [conditionType, setConditionType] = useState('')
+  const [conditionSource, setConditionSource] = useState<string | null>(null)
   const [timed, setTimed] = useState(true)
   const conditions = combatant.conditions ?? []
   const slots = combatant.spellSlots ?? []
@@ -48,7 +49,8 @@ export function CombatantCard({ combatant, label, active, sources, activeId, onH
     const name = (conditionType === 'custom' ? String(values.get('custom') ?? '') : conditionType).trim()
     const rounds = timed ? wholeNumber(String(values.get('rounds') ?? ''), 1) : null
     if (!name || (timed && rounds === null)) return
-    onChange({ conditions: [...conditions, { id: crypto.randomUUID(), name, rounds }] })
+    onChange({ conditions: [...conditions, { id: crypto.randomUUID(), name, rounds }] }, String(values.get('source') ?? ''))
+    setConditionSource(null)
     event.currentTarget.reset()
     setConditionType('')
     setTimed(true)
@@ -154,6 +156,13 @@ export function CombatantCard({ combatant, label, active, sources, activeId, onH
           {conditionType === 'custom' && <label className="grid gap-1 text-xs text-muted">Custom condition name
             <input name="custom" maxLength={80} className={combatInput} required />
           </label>}
+          <label className="grid gap-1 text-xs text-muted">Condition source
+            <select name="source" className={combatInput} value={conditionSource ?? activeId ?? ''}
+              onChange={(event) => setConditionSource(event.target.value)}>
+              <option value="">Unspecified</option>
+              {sources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
           <label className="grid gap-1 text-xs text-muted">Duration
             <select className={combatInput} aria-label="Duration" value={timed ? 'rounds' : 'manual'} onChange={(event) => setTimed(event.target.value === 'rounds')}>
               <option value="rounds">Rounds</option><option value="manual">Until removed</option>

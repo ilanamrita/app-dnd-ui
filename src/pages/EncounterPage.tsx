@@ -98,22 +98,23 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     setPickerOpen(false)
   }
 
-  function updateCombatant(id: string, changes: CombatantChanges) {
+  function updateCombatant(id: string, changes: CombatantChanges, conditionSourceId?: string) {
     setEncounter((current) => {
       const updated = changeCombatant(current, id, changes)
       if (!changes.conditions || current.round === 0) return updated
       const target = current.combatants.find((card) => card.instanceId === id)
       if (!target) return updated
+      const source = current.combatants.find((card) => card.instanceId === conditionSourceId)
       const previous = target.conditions ?? []
       const label = combatantLabel(target)
       const added = changes.conditions.filter((condition) => !previous.some((entry) => entry.id === condition.id))
       const removed = previous.filter((condition) => !changes.conditions?.some((entry) => entry.id === condition.id))
       const events = [
-        ...added.map(({ id, name, rounds }) => ({
-          id: `applied:${id}`,
-          round: current.round,
-          text: `${label} gains ${name} (${rounds === null ? 'until removed' : `${rounds} ${rounds === 1 ? 'round' : 'rounds'}`}).`,
-        })),
+        ...added.map(({ id, name, rounds }) => {
+          const subject = source ? `${combatantLabel(source)} casts ${name} on ${label}` : `${label} gains ${name}`
+          const duration = rounds === null ? 'until removed' : `for ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`
+          return { id: `applied:${id}`, round: current.round, text: `${subject} ${duration}.` }
+        }),
         ...removed.map(({ id, name }) => ({ id: `removed:${id}`, round: current.round, text: `${name} is removed from ${label}.` })),
       ]
       return events.length ? { ...updated, combatLog: [...(updated.combatLog ?? []), ...events] } : updated
@@ -328,7 +329,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
                     <CombatantCard key={combatant.instanceId} combatant={combatant} label={combatantLabel(combatant)}
                       active={active?.instanceId === combatant.instanceId} activeId={active?.instanceId} sources={damageSources}
                       onHealthAction={(action, amount, sourceId) => recordHealthAction(combatant.instanceId, action, amount, sourceId)}
-                      onChange={(changes) => updateCombatant(combatant.instanceId, changes)} />
+                      onChange={(changes, conditionSourceId) => updateCombatant(combatant.instanceId, changes, conditionSourceId)} />
                   ))}
                 </div>
               </div>
