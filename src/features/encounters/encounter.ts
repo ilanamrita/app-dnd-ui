@@ -51,6 +51,7 @@ export interface Campaign {
 }
 
 export interface Encounter {
+  name?: string
   combatants: Combatant[]
   round: number
   turn: number

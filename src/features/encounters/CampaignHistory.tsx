@@ -62,7 +62,9 @@ export function CampaignHistory({ campaignId, backTo = '/create' }: { campaignId
       {page?.entries.map(({ _id, savedAt, encounter }) => (
         <details key={_id} className="rounded-md border border-card-line p-4">
           <summary className="cursor-pointer font-semibold">
-            <time dateTime={savedAt}>{new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+            <span className="[overflow-wrap:anywhere]">{encounter.name?.trim() || 'Untitled encounter'}</span>
+            <span className="ml-2 font-normal text-muted">· </span>
+            <time className="font-normal text-muted" dateTime={savedAt}>{new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
             <span className="ml-2 font-normal text-muted">· Round {encounter.round} · All monsters defeated</span>
           </summary>
           <EncounterOutcome encounter={encounter} />

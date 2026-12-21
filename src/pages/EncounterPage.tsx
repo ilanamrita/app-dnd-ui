@@ -295,6 +295,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           ) : complete ? (
             <div className="mx-auto mt-6 max-w-2xl space-y-4">
               <EncounterWrapUp encounter={encounter} savedRevision={savedRevision} onNewEncounter={prepareNextEncounter}
+                onNameChange={(name) => setEncounter((current) => ({ ...current, name }))}
                 onNotesChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
             </div>
           ) : (

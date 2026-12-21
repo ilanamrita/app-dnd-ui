@@ -3,12 +3,13 @@ import { Link } from 'react-router'
 import { EncounterNoteEditor } from './EncounterNotes'
 import { EncounterCombatLog } from './EncounterCombatLog'
 import { EncounterOutcome } from './EncounterOutcome'
-import { combatButton } from './combatStyles'
+import { combatButton, combatInput } from './combatStyles'
 import type { Encounter, EncounterNote } from './encounter'
 
-export function EncounterWrapUp({ encounter, savedRevision, onNotesChange, onNewEncounter }: {
+export function EncounterWrapUp({ encounter, savedRevision, onNameChange, onNotesChange, onNewEncounter }: {
   encounter: Encounter
   savedRevision: number | null
+  onNameChange: (name: string) => void
   onNotesChange: (notes: EncounterNote[]) => void
   onNewEncounter: () => void
 }) {
@@ -62,6 +63,11 @@ export function EncounterWrapUp({ encounter, savedRevision, onNotesChange, onNew
       <section className="rounded-lg border border-card-line bg-night/90 p-5">
         <h2 className="font-display text-4xl font-semibold">Encounter complete</h2>
         <p className="mt-2 text-muted">All monsters defeated · Round {encounter.round}</p>
+        <label className="mt-4 grid max-w-sm gap-1 text-sm text-muted">
+          <span>Encounter name <span className="text-xs">(optional)</span></span>
+          <input className={combatInput} maxLength={100} placeholder="Ambush at the old bridge"
+            value={encounter.name ?? ''} disabled={saving} onChange={(event) => onNameChange(event.target.value)} />
+        </label>
         <EncounterOutcome encounter={encounter} />
         <EncounterCombatLog entries={encounter.combatLog} />
       </section>
