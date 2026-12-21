@@ -35,3 +35,57 @@
 .encounter-chest:hover .encounter-chest-art {
   filter: brightness(1.2);
 }
+
+.encounter-layout {
+  display: grid;
+  grid-template-rows: 0fr auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.encounter-layout[data-notes-open="true"] {
+  grid-template-rows: 1fr auto;
+}
+
+.encounter-content {
+  grid-row: 2;
+}
+
+.encounter-notes-slot {
+  grid-row: 1;
+}
+
+.encounter-notes-panel {
+  max-height: 50dvh;
+  border-bottom-width: 1px;
+}
+
+@media (min-width: 64rem) {
+  .encounter-layout,
+  .encounter-layout[data-notes-open="true"] {
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 1fr) 0rem;
+  }
+
+  .encounter-layout[data-notes-open="true"] {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+  }
+
+  .encounter-content {
+    grid-row: 1;
+  }
+
+  .encounter-notes-panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 19rem;
+    max-height: none;
+    border-bottom-width: 0;
+    border-left-width: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .encounter-layout {
+    transition: grid-template-columns 300ms ease, grid-template-rows 300ms ease;
+  }
+}

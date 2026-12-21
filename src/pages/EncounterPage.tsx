@@ -36,7 +36,9 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   const [campaignError, setCampaignError] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
   const { combatants, round, turn, campaign } = encounter
+  const showNotes = round > 0 && status !== 'loading' && status !== 'load-error'
   const canLoadCampaign = Boolean(campaignId && !campaign && combatants.length === 0 && status === 'ready')
 
   useEffect(() => {
@@ -117,6 +119,7 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
 
   function clearEncounter() {
     setConfirmClear(false)
+    setNotesOpen(false)
     setEncounter(emptyEncounter)
   }
 
@@ -124,178 +127,181 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
     <div className="mx-auto w-full max-w-[76rem] px-4 py-7 sm:px-10 sm:py-10">
       <title>Encounters | Tales at the Table</title>
       <Link className={secondary} to="/dashboard"><ArrowLeft size={16} aria-hidden="true" />Back to dashboard</Link>
-      <section className={`relative isolate mt-5 overflow-hidden rounded-xl border border-card-line bg-night py-7 pl-4 shadow-2xl sm:pl-8 ${round > 0 ? 'pr-10' : 'pr-4 sm:pr-8'}`}>
+      <section className="encounter-layout relative isolate mt-5 overflow-hidden rounded-xl border border-card-line bg-night shadow-2xl" data-notes-open={showNotes && notesOpen}>
         <img className="absolute inset-0 -z-20 size-full object-cover opacity-20" src={encounterImage} alt="" />
         <div className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-night/30 to-night" />
-        <div className="text-center">
-          <SectionDivider />
-          <h1 className="mt-3 font-display text-5xl font-semibold sm:text-7xl">Encounters</h1>
-          {campaign && <p className="mt-2 text-gold-light">{campaign.name}{campaign.partyName && ' · ' + campaign.partyName}</p>}
-          {campaignId && campaign?.id !== campaignId && status === 'ready' && (
-            <div className="mt-3 text-sm text-muted" role="status">
-              <p>{campaignError ? 'Couldn’t load this campaign.' : canLoadCampaign ? 'Loading campaign party…'
-                : 'A saved encounter is already open. End or clear it before opening a different campaign.'}</p>
+        <div className={`encounter-content @container min-w-0 py-7 pl-4 sm:pl-8 ${showNotes ? 'pr-10' : 'pr-4 sm:pr-8'}`}>
+          <div className="text-center">
+            <SectionDivider />
+            <h1 className="mt-3 font-display text-5xl font-semibold sm:text-7xl">Encounters</h1>
+            {campaign && <p className="mt-2 text-gold-light">{campaign.name}{campaign.partyName && ' · ' + campaign.partyName}</p>}
+            {campaignId && campaign?.id !== campaignId && status === 'ready' && (
+              <div className="mt-3 text-sm text-muted" role="status">
+                <p>{campaignError ? 'Couldn’t load this campaign.' : canLoadCampaign ? 'Loading campaign party…'
+                  : 'A saved encounter is already open. End or clear it before opening a different campaign.'}</p>
+              </div>
+            )}
+          </div>
+          {status === 'saving' && <p role="status" className="mt-3 text-center text-sm text-muted">Saving encounter…</p>}
+          {status === 'ready' && combatants.length > 0 && <p role="status" className="mt-3 text-center text-sm text-muted">Encounter saved</p>}
+          {status === 'save-error' && <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-gold-light" role="status">
+            Changes couldn’t be saved. <button type="button" className={secondary} onClick={retry}>Retry save</button>
+          </div>}
+          {status === 'conflict' && <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-gold-light" role="status">
+            Another browser saved a newer version. <button type="button" className={secondary} onClick={reload}>Discard unsaved changes and reload</button>
+          </div>}
+          {(status === 'loading' || (canLoadCampaign && !campaignError)) ? <p role="status" className="my-8 text-center text-muted">Loading saved encounter…</p>
+            : status === 'load-error' ? <div className="my-8 space-y-3 text-center" role="status">
+              <p>Couldn’t load your saved encounter.</p>
+              <button type="button" className={secondary} onClick={reload}>Retry loading</button>
             </div>
+            : round === 0 ? (
+            <>
+              {!campaign && combatants.length === 0 && (
+                <CampaignPicker onSelect={(id) => {
+                  setCampaignError(false)
+                  setSearchParams({ campaign: id }, { replace: true })
+                }} />
+              )}
+              <button type="button" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}
+                className="encounter-chest mx-auto my-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">
+                <span className="encounter-chest-art" aria-hidden="true"><LockKeyhole size={28} /></span>
+                <span className={secondary}>Select combatants</span>
+              </button>
+              {combatants.length === 0 ? (
+                <div className="grid grid-cols-5 gap-2 sm:gap-4" aria-hidden="true">
+                  {Array.from({ length: 5 }, (_, index) => <span key={index} className="grid h-16 place-items-center rounded-lg border border-dashed border-card-line/70 bg-night/60 text-gold/45 sm:h-24"><Plus size={20} /></span>)}
+                </div>
+              ) : (
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {combatants.map((combatant) => {
+                    const modifier = combatant.initiativeModifier
+                    const CombatantIcon = combatant.kind === 'player' ? UserRound : Swords
+                    return (
+                      <li key={combatant.instanceId} className="rounded-lg border border-card-line bg-night/90 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <h2 className="flex min-w-0 items-center gap-2 break-words font-display text-2xl font-semibold"><CombatantIcon size={18} className="shrink-0 text-gold-light" aria-hidden="true" />{combatantLabel(combatant)}</h2>
+                          <button type="button" className="rounded p-1 text-muted hover:text-ivory" aria-label={`Remove ${combatantLabel(combatant)}`}
+                            onClick={() => setEncounter((current) => ({ ...current, combatants: current.combatants.filter((item) => item.instanceId !== combatant.instanceId) }))}><X size={18} /></button>
+                        </div>
+                        {combatant.kind !== 'player' && combatant.customName?.trim() && (
+                          <p className="mt-1 text-xs text-gold-light">{combatant.name}</p>
+                        )}
+                        <p className="mt-1 text-sm text-muted">
+                          {combatant.kind === 'player' && <>Player · </>}
+                          {combatant.kind === 'player' && combatant.customName?.trim() && <>{defaultLabel(combatant)} · </>}
+                          HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}
+                        </p>
+                        <label className="mt-3 block text-xs text-muted">Name <span className="opacity-80">(optional)</span>
+                          <input className={field + ' mt-1'} type="text" maxLength={100} placeholder={defaultLabel(combatant)}
+                            aria-label={`Name for ${defaultLabel(combatant)}`} value={combatant.customName ?? ''}
+                            onChange={(event) => updateCombatant(combatant.instanceId, { customName: event.target.value })} />
+                        </label>
+                        <div className="mt-3 flex items-end gap-2">
+                          {(!campaign || combatant.kind !== 'player') && <button type="button" className={secondary} onClick={() => updateCombatant(combatant.instanceId, { initiative: rollInitiative(modifier) })}>
+                            <BrandMark compact />{modifier == null || modifier === 0 ? 'd20' : `d20 ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`}
+                          </button>}
+                          <label className="min-w-0 flex-1 text-xs text-muted">{campaign && combatant.kind === 'player' ? 'Enter player initiative' : 'Initiative'}
+                            <input className={field + ' mt-1'} type="number" step="1" aria-label={`Initiative for ${combatantLabel(combatant)}`} value={combatant.initiative ?? ''}
+                              onChange={(event) => {
+                                const value = event.target.valueAsNumber
+                                updateCombatant(combatant.instanceId, { initiative: Number.isSafeInteger(value) ? value : null })
+                              }} />
+                          </label>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+                {combatants.length > 0 && (
+                  confirmClear ? (
+                    <div className="mr-auto flex flex-wrap items-center gap-2">
+                      <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep monsters</button>
+                      <button type="button" className={secondary} onClick={clearEncounter}>Confirm removal</button>
+                    </div>
+                  ) : (
+                    <button type="button" className={secondary + ' mr-auto'} onClick={() => setConfirmClear(true)}>Remove All</button>
+                  )
+                )}
+                {!canStart && <p className="text-sm text-muted">{combatants.length ? 'Set initiative for every combatant to start.' : 'Add at least one combatant to start.'}</p>}
+                {campaign && round === 0 && <p className="text-sm text-muted">Enter player initiative manually before starting.</p>}
+                {campaign && round === 0 && !combatants.length && <button type="button" className={secondary} onClick={clearEncounter}>Clear campaign setup</button>}
+                {combatants.some((combatant) => !campaign || combatant.kind !== 'player') && (
+                  <button type="button" className={secondary} onClick={rollAllInitiative}>
+                    <BrandMark compact />{campaign ? 'Roll Monster Initiative' : 'Roll All Initiative'}
+                  </button>
+                )}
+                <button type="button" className={primary} disabled={!canStart} onClick={start}>Start</button>
+              </div>
+            </>
+          ) : complete ? (
+            <div className="mx-auto mt-6 max-w-2xl space-y-4">
+              <div className="rounded-lg border border-card-line bg-night/90 p-5 text-center" role="status">
+                <h2 className="font-display text-4xl font-semibold">Encounter complete</h2>
+                <p className="mt-2 text-muted">All monsters defeated · Round {round}</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {confirmClear ? (
+                  <>
+                    <p className="text-sm text-muted">Clear this encounter and its notes?</p>
+                    <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep encounter</button>
+                    <button type="button" className={primary} onClick={clearEncounter}>Clear encounter</button>
+                  </>
+                ) : <button type="button" className={primary} onClick={() => setConfirmClear(true)}>New encounter</button>}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mt-6 grid items-start gap-4 @min-[40rem]:grid-cols-[9.5rem_minmax(0,1fr)]">
+                <aside aria-labelledby="initiative-title" className="min-w-0 rounded-lg border border-card-line bg-night/90 p-3">
+                  <h2 id="initiative-title" className="font-display text-3xl font-semibold">Initiative</h2>
+                  <ol aria-label="Initiative order" className="mt-3 space-y-2">
+                    {rotation.map((combatant) => (
+                      <li key={combatant.instanceId} aria-current={active?.instanceId === combatant.instanceId ? 'step' : undefined}
+                        className="flex min-w-0 items-center gap-2 rounded-md border border-card-line px-2 py-1.5 text-sm aria-[current=step]:border-gold-light aria-[current=step]:bg-gold/15">
+                        <span className="shrink-0 font-semibold text-gold-light">{combatant.initiative}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {combatantLabel(combatant)}
+                          {combatant.kind !== 'player' && combatant.customName?.trim() && (
+                            <span className="block text-xs text-muted">{combatant.name}</span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="my-3" role="status">
+                    <p className="text-sm font-medium text-gold-light">Round {round}</p>
+                    <p className="text-sm [overflow-wrap:anywhere] text-muted">{active ? `${combatantLabel(active)}’s turn` : 'All combatants defeated'}</p>
+                  </div>
+                  <button type="button" className={(advance ? actionButton + ' bg-red-300 hover:bg-red-200' : primary) + ' w-full'}
+                    disabled={next === undefined} onClick={() => setEncounter(advanceTurn)}>
+                    {advance ? 'Advance' : 'Next turn'} <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                </aside>
+                <div className="grid min-w-0 gap-3 @min-[32rem]:grid-cols-2">
+                  {combatants.map((combatant) => (
+                    <CombatantCard key={combatant.instanceId} combatant={combatant} label={combatantLabel(combatant)}
+                      active={active?.instanceId === combatant.instanceId} onChange={(changes) => updateCombatant(combatant.instanceId, changes)} />
+                  ))}
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+                {confirmClear ? (
+                  <>
+                    <p className="text-sm text-muted">Clear this encounter and its progress?</p>
+                    <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep encounter</button>
+                    <button type="button" className={primary} onClick={clearEncounter}>Clear encounter</button>
+                  </>
+                ) : <button type="button" className={secondary} onClick={() => setConfirmClear(true)}>End encounter</button>}
+              </div>
+            </>
           )}
         </div>
-        {status === 'saving' && <p role="status" className="mt-3 text-center text-sm text-muted">Saving encounter…</p>}
-        {status === 'ready' && combatants.length > 0 && <p role="status" className="mt-3 text-center text-sm text-muted">Encounter saved</p>}
-        {status === 'save-error' && <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-gold-light" role="status">
-          Changes couldn’t be saved. <button type="button" className={secondary} onClick={retry}>Retry save</button>
-        </div>}
-        {status === 'conflict' && <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-gold-light" role="status">
-          Another browser saved a newer version. <button type="button" className={secondary} onClick={reload}>Discard unsaved changes and reload</button>
-        </div>}
-        {(status === 'loading' || (canLoadCampaign && !campaignError)) ? <p role="status" className="my-8 text-center text-muted">Loading saved encounter…</p>
-          : status === 'load-error' ? <div className="my-8 space-y-3 text-center" role="status">
-            <p>Couldn’t load your saved encounter.</p>
-            <button type="button" className={secondary} onClick={reload}>Retry loading</button>
-          </div>
-          : round === 0 ? (
-          <>
-            {!campaign && combatants.length === 0 && (
-              <CampaignPicker onSelect={(id) => {
-                setCampaignError(false)
-                setSearchParams({ campaign: id }, { replace: true })
-              }} />
-            )}
-            <button type="button" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}
-              className="encounter-chest mx-auto my-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">
-              <span className="encounter-chest-art" aria-hidden="true"><LockKeyhole size={28} /></span>
-              <span className={secondary}>Select combatants</span>
-            </button>
-            {combatants.length === 0 ? (
-              <div className="grid grid-cols-5 gap-2 sm:gap-4" aria-hidden="true">
-                {Array.from({ length: 5 }, (_, index) => <span key={index} className="grid h-16 place-items-center rounded-lg border border-dashed border-card-line/70 bg-night/60 text-gold/45 sm:h-24"><Plus size={20} /></span>)}
-              </div>
-            ) : (
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {combatants.map((combatant) => {
-                  const modifier = combatant.initiativeModifier
-                  const CombatantIcon = combatant.kind === 'player' ? UserRound : Swords
-                  return (
-                    <li key={combatant.instanceId} className="rounded-lg border border-card-line bg-night/90 p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <h2 className="flex min-w-0 items-center gap-2 break-words font-display text-2xl font-semibold"><CombatantIcon size={18} className="shrink-0 text-gold-light" aria-hidden="true" />{combatantLabel(combatant)}</h2>
-                        <button type="button" className="rounded p-1 text-muted hover:text-ivory" aria-label={`Remove ${combatantLabel(combatant)}`}
-                          onClick={() => setEncounter((current) => ({ ...current, combatants: current.combatants.filter((item) => item.instanceId !== combatant.instanceId) }))}><X size={18} /></button>
-                      </div>
-                      {combatant.kind !== 'player' && combatant.customName?.trim() && (
-                        <p className="mt-1 text-xs text-gold-light">{combatant.name}</p>
-                      )}
-                      <p className="mt-1 text-sm text-muted">
-                        {combatant.kind === 'player' && <>Player · </>}
-                        {combatant.kind === 'player' && combatant.customName?.trim() && <>{defaultLabel(combatant)} · </>}
-                        HP {combatant.hp ?? '—'} · AC {combatant.ac ?? '—'}
-                      </p>
-                      <label className="mt-3 block text-xs text-muted">Name <span className="opacity-80">(optional)</span>
-                        <input className={field + ' mt-1'} type="text" maxLength={100} placeholder={defaultLabel(combatant)}
-                          aria-label={`Name for ${defaultLabel(combatant)}`} value={combatant.customName ?? ''}
-                          onChange={(event) => updateCombatant(combatant.instanceId, { customName: event.target.value })} />
-                      </label>
-                      <div className="mt-3 flex items-end gap-2">
-                        {(!campaign || combatant.kind !== 'player') && <button type="button" className={secondary} onClick={() => updateCombatant(combatant.instanceId, { initiative: rollInitiative(modifier) })}>
-                          <BrandMark compact />{modifier == null || modifier === 0 ? 'd20' : `d20 ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`}
-                        </button>}
-                        <label className="min-w-0 flex-1 text-xs text-muted">{campaign && combatant.kind === 'player' ? 'Enter player initiative' : 'Initiative'}
-                          <input className={field + ' mt-1'} type="number" step="1" aria-label={`Initiative for ${combatantLabel(combatant)}`} value={combatant.initiative ?? ''}
-                            onChange={(event) => {
-                              const value = event.target.valueAsNumber
-                              updateCombatant(combatant.instanceId, { initiative: Number.isSafeInteger(value) ? value : null })
-                            }} />
-                        </label>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-              {combatants.length > 0 && (
-                confirmClear ? (
-                  <div className="mr-auto flex flex-wrap items-center gap-2">
-                    <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep monsters</button>
-                    <button type="button" className={secondary} onClick={clearEncounter}>Confirm removal</button>
-                  </div>
-                ) : (
-                  <button type="button" className={secondary + ' mr-auto'} onClick={() => setConfirmClear(true)}>Remove All</button>
-                )
-              )}
-              {!canStart && <p className="text-sm text-muted">{combatants.length ? 'Set initiative for every combatant to start.' : 'Add at least one combatant to start.'}</p>}
-              {campaign && round === 0 && <p className="text-sm text-muted">Enter player initiative manually before starting.</p>}
-              {campaign && round === 0 && !combatants.length && <button type="button" className={secondary} onClick={clearEncounter}>Clear campaign setup</button>}
-              {combatants.some((combatant) => !campaign || combatant.kind !== 'player') && (
-                <button type="button" className={secondary} onClick={rollAllInitiative}>
-                  <BrandMark compact />{campaign ? 'Roll Monster Initiative' : 'Roll All Initiative'}
-                </button>
-              )}
-              <button type="button" className={primary} disabled={!canStart} onClick={start}>Start</button>
-            </div>
-          </>
-        ) : complete ? (
-          <div className="mx-auto mt-6 max-w-2xl space-y-4">
-            <div className="rounded-lg border border-card-line bg-night/90 p-5 text-center" role="status">
-              <h2 className="font-display text-4xl font-semibold">Encounter complete</h2>
-              <p className="mt-2 text-muted">All monsters defeated · Round {round}</p>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {confirmClear ? (
-                <>
-                  <p className="text-sm text-muted">Clear this encounter and its notes?</p>
-                  <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep encounter</button>
-                  <button type="button" className={primary} onClick={clearEncounter}>Clear encounter</button>
-                </>
-              ) : <button type="button" className={primary} onClick={() => setConfirmClear(true)}>New encounter</button>}
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="mt-6 grid items-start gap-4 lg:grid-cols-[9.5rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)]">
-              <aside aria-labelledby="initiative-title" className="min-w-0 rounded-lg border border-card-line bg-night/90 p-3">
-                <h2 id="initiative-title" className="font-display text-3xl font-semibold">Initiative</h2>
-                <ol aria-label="Initiative order" className="mt-3 space-y-2">
-                  {rotation.map((combatant) => (
-                    <li key={combatant.instanceId} aria-current={active?.instanceId === combatant.instanceId ? 'step' : undefined}
-                      className="flex min-w-0 items-center gap-2 rounded-md border border-card-line px-2 py-1.5 text-sm aria-[current=step]:border-gold-light aria-[current=step]:bg-gold/15">
-                      <span className="shrink-0 font-semibold text-gold-light">{combatant.initiative}</span>
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {combatantLabel(combatant)}
-                        {combatant.kind !== 'player' && combatant.customName?.trim() && (
-                          <span className="block text-xs text-muted">{combatant.name}</span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <div className="my-3" role="status">
-                  <p className="text-sm font-medium text-gold-light">Round {round}</p>
-                  <p className="text-sm [overflow-wrap:anywhere] text-muted">{active ? `${combatantLabel(active)}’s turn` : 'All combatants defeated'}</p>
-                </div>
-                <button type="button" className={(advance ? actionButton + ' bg-red-300 hover:bg-red-200' : primary) + ' w-full'}
-                  disabled={next === undefined} onClick={() => setEncounter(advanceTurn)}>
-                  {advance ? 'Advance' : 'Next turn'} <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              </aside>
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                {combatants.map((combatant) => (
-                  <CombatantCard key={combatant.instanceId} combatant={combatant} label={combatantLabel(combatant)}
-                    active={active?.instanceId === combatant.instanceId} onChange={(changes) => updateCombatant(combatant.instanceId, changes)} />
-                ))}
-              </div>
-            </div>
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-              {confirmClear ? (
-                <>
-                  <p className="text-sm text-muted">Clear this encounter and its progress?</p>
-                  <button type="button" className={secondary} onClick={() => setConfirmClear(false)}>Keep encounter</button>
-                  <button type="button" className={primary} onClick={clearEncounter}>Clear encounter</button>
-                </>
-              ) : <button type="button" className={secondary} onClick={() => setConfirmClear(true)}>End encounter</button>}
-            </div>
-          </>
-        )}
-        {round > 0 && status !== 'loading' && status !== 'load-error' && (
-          <EncounterNotes notes={encounter.notes ?? []} onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
+        {showNotes && (
+          <EncounterNotes open={notesOpen} onOpenChange={setNotesOpen} notes={encounter.notes ?? []}
+            onChange={(notes) => setEncounter((current) => ({ ...current, notes }))} />
         )}
       </section>
       {pickerOpen && <MonsterPicker onAdd={addMonsters} onClose={() => setPickerOpen(false)} />}
