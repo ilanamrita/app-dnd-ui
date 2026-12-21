@@ -9,7 +9,7 @@ interface MonsterPickerProps {
 export function MonsterPicker({ onAdd, onClose }: MonsterPickerProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [monsters, setMonsters] = useState<Monster[]>([])
-  const [selected, setSelected] = useState<string[]>([])
+  const [quantities, setQuantities] = useState(() => new Map<string, string>())
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
@@ -36,6 +36,14 @@ export function MonsterPicker({ onAdd, onClose }: MonsterPickerProps) {
 
   const matches = monsters.filter((monster) => monster.name.toLowerCase().includes(search.trim().toLowerCase()))
 
+  const selection = monsters.map((monster) => ({ monster, count: Number(quantities.get(monster.id) ?? 0) }))
+  const validQuantities = selection.every(({ count }) => Number.isInteger(count) && count >= 0 && count <= 999)
+  const total = validQuantities ? selection.reduce((sum, { count }) => sum + count, 0) : 0
+
+  function setQuantity(id: string, value: string) {
+    setQuantities((current) => new Map(current).set(id, value))
+  }
+
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="monster-picker-title"
       className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-card-line bg-night p-5 text-ivory shadow-2xl backdrop:bg-black/75 sm:p-8">
@@ -49,7 +57,7 @@ export function MonsterPicker({ onAdd, onClose }: MonsterPickerProps) {
         <div className="max-h-[45dvh] overflow-auto">
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 bg-night text-gold-light">
-              <tr><th className="p-2" scope="col">Name</th><th className="p-2" scope="col">HP</th><th className="p-2" scope="col">AC</th><th className="p-2 text-center" scope="col">Add</th></tr>
+              <tr><th className="p-2" scope="col">Name</th><th className="p-2" scope="col">HP</th><th className="p-2" scope="col">AC</th><th className="p-2 text-center" scope="col">Add</th><th className="p-2 text-center" scope="col">Quantity</th></tr>
             </thead>
             <tbody>
               {matches.map((monster) => (
@@ -58,10 +66,15 @@ export function MonsterPicker({ onAdd, onClose }: MonsterPickerProps) {
                   <td className="p-2">{monster.hp ?? '—'}</td><td className="p-2">{monster.ac ?? '—'}</td>
                   <td className="p-2 text-center">
                     <input type="checkbox" className="size-4 accent-gold-light" aria-label={`Select ${monster.name}`}
-                      checked={selected.includes(monster.id)} onChange={(event) => {
-                        const checked = event.target.checked
-                        setSelected((current) => checked ? [...current, monster.id] : current.filter((id) => id !== monster.id))
-                      }} />
+                      checked={Number(quantities.get(monster.id)) > 0}
+                      onChange={(event) => setQuantity(monster.id, event.target.checked ? '1' : '0')} />
+                  </td>
+                  <td className="p-2 text-center">
+                    <input type="number" min="0" max="999" step="1" inputMode="numeric"
+                      className="w-16 rounded-md border border-card-line bg-night px-1.5 py-1 text-center text-ivory"
+                      aria-label={`Quantity for ${monster.name}`} value={quantities.get(monster.id) ?? '0'}
+                      onFocus={(event) => event.target.select()}
+                      onChange={(event) => setQuantity(monster.id, event.target.value)} />
                   </td>
                 </tr>
               ))}
@@ -69,11 +82,12 @@ export function MonsterPicker({ onAdd, onClose }: MonsterPickerProps) {
           </table>
         </div>
       ) : <p className="text-muted">{monsters.length ? 'No monsters match your search.' : 'The monster collection is empty.'}</p>)}
+      {!validQuantities && <p className="mt-4 text-sm text-gold-light" role="alert">Enter quantities from 0 to 999 using whole numbers.</p>}
       <div className="mt-6 flex justify-end gap-3">
         <button type="button" className="back-link rounded-md px-4 py-2 text-sm" onClick={() => dialog.current?.close()}>Cancel</button>
         <button type="button" className="rounded-md bg-gold-light px-4 py-2 text-sm font-bold text-night disabled:opacity-50"
-          disabled={selected.length === 0} onClick={() => onAdd(monsters.filter((monster) => selected.includes(monster.id)))}>
-          Done{selected.length > 0 ? ` (${selected.length})` : ''}
+          disabled={total === 0} onClick={() => onAdd(selection.flatMap(({ monster, count }) => Array.from({ length: count }, () => monster)))}>
+          Done{total > 0 ? ` (${total})` : ''}
         </button>
       </div>
     </dialog>
