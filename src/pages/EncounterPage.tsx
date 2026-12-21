@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, LockKeyhole, Plus, Swords, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate, useOutletContext } from 'react-router'
 import encounterImage from '../assets/images/encounter-tracker.jpg'
 import { BrandMark } from '../components/BrandMark'
@@ -7,7 +7,8 @@ import { SectionDivider } from '../components/SectionDivider'
 import { CombatantCard } from '../features/encounters/CombatantCard'
 import { EncounterNotes } from '../features/encounters/EncounterNotes'
 import { MonsterPicker } from '../features/encounters/MonsterPicker'
-import { advanceTurn, changeCombatant, emptyEncounter, highestCopyNumbers, loadEncounter, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
+import { advanceTurn, changeCombatant, emptyEncounter, highestCopyNumbers, newCombatant, nextLivingTurn, rollInitiative } from '../features/encounters/encounter'
+import { useEncounterSave } from '../features/encounters/useEncounterSave'
 import type { Combatant, CombatantChanges, Monster } from '../features/encounters/encounter'
 import type { SessionContext } from '../layouts/AppLayout'
 import '../styles/encounter.css'
@@ -28,10 +29,9 @@ export function EncounterPage() {
 }
 
 function EncounterWorkspace({ storageKey }: { storageKey: string }) {
-  const [encounter, setEncounter] = useState(() => loadEncounter(storageKey))
+  const { encounter, setEncounter, status, retry, reload } = useEncounterSave(storageKey)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
-  const [storageError, setStorageError] = useState(false)
   const { combatants, round, turn } = encounter
   const active = combatants[turn]?.currentHp !== 0 ? combatants[turn] : undefined
   const rotation = [...combatants.slice(turn), ...combatants.slice(0, turn)].filter((combatant) => combatant.currentHp !== 0)
@@ -50,14 +50,6 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
   }
 
   const canStart = combatants.length > 0 && combatants.every((combatant) => combatant.initiative !== null)
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(encounter))
-    } catch {
-      setStorageError(true)
-    }
-  }, [encounter, storageKey])
 
   function addMonsters(monsters: Monster[]) {
     setEncounter((current) => {
@@ -107,8 +99,20 @@ function EncounterWorkspace({ storageKey }: { storageKey: string }) {
           <SectionDivider />
           <h1 className="mt-3 font-display text-5xl font-semibold sm:text-7xl">Encounters</h1>
         </div>
-        {storageError && <p role="status" className="mt-4 text-center text-sm text-gold-light">Browser storage is unavailable. Changes may be lost on refresh.</p>}
-        {round === 0 ? (
+        {status === 'saving' && <p role="status" className="mt-3 text-center text-sm text-muted">Saving encounter…</p>}
+        {status === 'ready' && combatants.length > 0 && <p role="status" className="mt-3 text-center text-sm text-muted">Encounter saved</p>}
+        {status === 'save-error' && <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-gold-light" role="status">
+          Changes couldn’t be saved. <button type="button" className={secondary} onClick={retry}>Retry save</button>
+        </div>}
+        {status === 'conflict' && <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-gold-light" role="status">
+          Another browser saved a newer version. <button type="button" className={secondary} onClick={reload}>Discard unsaved changes and reload</button>
+        </div>}
+        {status === 'loading' ? <p role="status" className="my-8 text-center text-muted">Loading saved encounter…</p>
+          : status === 'load-error' ? <div className="my-8 space-y-3 text-center" role="status">
+            <p>Couldn’t load your saved encounter.</p>
+            <button type="button" className={secondary} onClick={reload}>Retry loading</button>
+          </div>
+          : round === 0 ? (
           <>
             <button type="button" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}
               className="encounter-chest mx-auto my-8 flex cursor-pointer flex-col items-center gap-4 rounded-md text-gold-light hover:text-ivory">

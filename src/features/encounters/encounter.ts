@@ -43,33 +43,29 @@ export interface Encounter {
 
 export const emptyEncounter: Encounter = { combatants: [], round: 0, turn: 0 }
 
-export function loadEncounter(key: string): Encounter {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (Array.isArray(saved?.combatants) && Number.isSafeInteger(saved.round) &&
-      saved.round >= 0 && Number.isSafeInteger(saved.turn) && saved.turn >= 0 &&
-      saved.turn < Math.max(1, saved.combatants.length) &&
-      (saved.round === 0 || saved.combatants.length > 0)) {
-      const combatants: Combatant[] = saved.combatants
-      const numbers = highestCopyNumbers(combatants)
-      const restored: Encounter = {
-        ...saved,
-        combatants: combatants.map((combatant) => {
-          if (Number.isSafeInteger(combatant.copyNumber) && combatant.copyNumber > 0) return combatant
-          const copyNumber = (numbers.get(combatant.id) ?? 0) + 1
-          numbers.set(combatant.id, copyNumber)
-          return { ...combatant, copyNumber }
-        }),
-      }
-      if (restored.round > 0 && restored.combatants[restored.turn].currentHp === 0) {
-        restored.turn = nextLivingTurn(restored) ?? restored.turn
-      }
-      return restored
-    }
-  } catch {
-    // Storage may be unavailable or contain data from an older format.
+export function restoreEncounter(value: unknown): Encounter | null {
+  const saved = value as Partial<Encounter> | null
+  if (!Array.isArray(saved?.combatants) || typeof saved.round !== 'number' ||
+    !Number.isSafeInteger(saved.round) || saved.round < 0 || typeof saved.turn !== 'number' ||
+    !Number.isSafeInteger(saved.turn) || saved.turn < 0 ||
+    saved.turn >= Math.max(1, saved.combatants.length) || (saved.round > 0 && saved.combatants.length === 0)) return null
+
+  const numbers = highestCopyNumbers(saved.combatants)
+  const restored: Encounter = {
+    ...saved,
+    turn: saved.turn,
+    round: saved.round,
+    combatants: saved.combatants.map((combatant) => {
+      if (Number.isSafeInteger(combatant.copyNumber) && combatant.copyNumber > 0) return combatant
+      const copyNumber = (numbers.get(combatant.id) ?? 0) + 1
+      numbers.set(combatant.id, copyNumber)
+      return { ...combatant, copyNumber }
+    }),
   }
-  return emptyEncounter
+  if (restored.round > 0 && restored.combatants[restored.turn].currentHp === 0) {
+    restored.turn = nextLivingTurn(restored) ?? restored.turn
+  }
+  return restored
 }
 
 export function highestCopyNumbers(combatants: Combatant[]): Map<string, number> {
