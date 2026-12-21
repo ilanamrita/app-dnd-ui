@@ -16,6 +16,7 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
   const [players, setPlayers] = useState<Monster[]>([])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const selected = players.filter((player) => selectedIds.includes(player.id))
+  const allSelected = players.length > 0 && selected.length === players.length
   const [rosterStatus, setRosterStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -136,7 +137,15 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
       className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-card-line bg-night p-5 text-ivory shadow-2xl backdrop:bg-black/75 sm:p-8">
       <h2 id="add-player-title" className="font-display text-4xl font-semibold">Add player</h2>
       <section className="mt-4 border-b border-card-line/60 pb-4" aria-labelledby="player-roster-title">
-        <h3 id="player-roster-title" className="text-sm font-semibold text-gold-light">Saved characters</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="player-roster-title" className="text-sm font-semibold text-gold-light">Saved characters</h3>
+          {players.length > 0 && (
+            <button type="button" className={combatButton} disabled={saving}
+              onClick={() => setSelectedIds(allSelected ? [] : players.map((player) => player.id))}>
+              {allSelected ? 'Deselect All' : 'Select All'}
+            </button>
+          )}
+        </div>
         {rosterStatus === 'loading' && <p className="mt-2 text-sm text-muted" role="status">Loading roster…</p>}
         {rosterStatus === 'error' && <p className="mt-2 text-sm text-muted" role="status">Couldn’t load the roster. Reopen this picker to retry.</p>}
         {rosterStatus === 'ready' && players.length === 0 && <p className="mt-2 text-sm text-muted">No saved characters yet.</p>}
