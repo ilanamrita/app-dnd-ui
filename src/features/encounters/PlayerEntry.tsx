@@ -25,6 +25,9 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
   const [parties, setParties] = useState<Party[]>([])
   const [partyStatus, setPartyStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [partyName, setPartyName] = useState('')
+  const [editingParty, setEditingParty] = useState<Party | null>(null)
+  const [partyToDelete, setPartyToDelete] = useState<Party | null>(null)
+  const partyNameInput = useRef<HTMLInputElement>(null)
   const selected = players.filter((player) => selectedIds.includes(player.id))
   const allSelected = players.length > 0 && selected.length === players.length
   const [rosterStatus, setRosterStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -63,6 +66,43 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
   useEffect(() => {
     if (editing) nameInput.current?.focus()
   }, [editing])
+
+  useEffect(() => {
+    if (editingParty) partyNameInput.current?.focus()
+  }, [editingParty])
+
+  function editParty(party: Party) {
+    setEditingParty(party)
+    setPartyToDelete(null)
+    setPartyName(party.name)
+    setSelectedIds(party.playerIds)
+    setError('')
+    setNotice('')
+  }
+
+  function resetPartyForm() {
+    setEditingParty(null)
+    setPartyName('')
+    setSelectedIds([])
+  }
+
+  async function deleteParty(party: Party) {
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch(partyEndpoint + '/' + encodeURIComponent(party.id), { method: 'DELETE' })
+      if (!response.ok && response.status !== 404) throw new Error('Could not delete party')
+      setParties((current) => current.filter((entry) => entry.id !== party.id))
+      if (editingParty?.id === party.id) resetPartyForm()
+      setPartyToDelete(null)
+      setNotice(`${party.name} removed from saved parties.`)
+    } catch {
+      setError('Couldn’t delete this party. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   function edit(player: Monster) {
     setEditing(player)
@@ -106,16 +146,19 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
     setError('')
     setNotice('')
     try {
-      const response = await fetch(partyEndpoint, {
-        method: 'POST',
+      const response = await fetch(editingParty ? partyEndpoint + '/' + encodeURIComponent(editingParty.id) : partyEndpoint, {
+        method: editingParty ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, playerIds: selected.map((player) => player.id) }),
       })
       if (!response.ok) throw new Error('Could not save party')
       const party: Party = await response.json()
-      setParties((current) => [...current, party].sort((left, right) => left.name.localeCompare(right.name)))
-      setPartyName('')
-      setNotice(`${party.name} saved.`)
+      setParties((current) => (editingParty
+        ? current.map((entry) => entry.id === party.id ? party : entry)
+        : [...current, party]).sort((left, right) => left.name.localeCompare(right.name)))
+      if (editingParty) resetPartyForm()
+      else setPartyName('')
+      setNotice(editingParty ? `${party.name} updated.` : `${party.name} saved.`)
     } catch {
       setError('Couldn’t save this party. If its characters changed, reopen the roster and try again.')
     } finally {
@@ -192,13 +235,26 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
                       {missing > 0 && ` · ${missing} removed from roster`}
                     </p>}
                   </div>
-                  <button type="button" className={combatButton} aria-label={`Add party ${party.name}`}
-                    disabled={saving || members.length === 0} onClick={() => addFromRoster(members)}>Add party</button>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={combatButton} aria-label={`Add party ${party.name}`}
+                      disabled={saving || members.length === 0} onClick={() => addFromRoster(members)}>Add party</button>
+                    <button type="button" className={combatButton} aria-label={`Edit party ${party.name}`}
+                      disabled={saving || rosterStatus !== 'ready'} onClick={() => editParty(party)}>Edit</button>
+                    <button type="button" className={combatButton} aria-label={`Delete party ${party.name}`}
+                      disabled={saving} onClick={() => { setPartyToDelete(party); setError(''); setNotice('') }}>Delete</button>
+                  </div>
                 </li>
               )
             })}
           </ul>
         )}
+        {partyToDelete && <div className="mt-3 rounded-md border border-card-line p-3 text-sm">
+          <p>Delete {partyToDelete.name}?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={combatButton} disabled={saving} onClick={() => setPartyToDelete(null)}>Keep party</button>
+            <button type="button" className={combatButton} disabled={saving} onClick={() => deleteParty(partyToDelete)}>Confirm party deletion</button>
+          </div>
+        </div>}
       </section>
       <section className="mt-4 border-b border-card-line/60 pb-4" aria-labelledby="player-roster-title">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -246,13 +302,17 @@ export function PlayerEntry({ onAdd, onClose }: PlayerEntryProps) {
             Add selected{selected.length > 0 && ` (${selected.length})`}
           </button>
         )}
-        {selected.length > 0 && partyStatus === 'ready' && (
+        {(selected.length > 0 || editingParty) && partyStatus === 'ready' && (
           <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={saveParty}>
+            {editingParty && <p className="w-full text-sm text-gold-light">Editing {editingParty.name}. Use the roster checkboxes to change its members.</p>}
             <label className="grid min-w-40 flex-1 gap-1 text-sm text-muted">Party name
-              <input className={combatInput + ' w-full'} value={partyName} maxLength={100} required disabled={saving}
+              <input ref={partyNameInput} className={combatInput + ' w-full'} value={partyName} maxLength={100} required disabled={saving}
                 onChange={(event) => setPartyName(event.target.value)} />
             </label>
-            <button type="submit" className={combatButton} disabled={saving || !partyName.trim()}>Save party</button>
+            <button type="submit" className={combatButton} disabled={saving || !partyName.trim() || selected.length === 0}>
+              {editingParty ? 'Save party changes' : 'Save party'}
+            </button>
+            {editingParty && <button type="button" className={combatButton} disabled={saving} onClick={resetPartyForm}>Cancel party edit</button>}
           </form>
         )}
         {confirmDelete && <div className="mt-3 rounded-md border border-card-line p-3 text-sm">
