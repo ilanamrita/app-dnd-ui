@@ -22,6 +22,7 @@ function FlowchartGallery() {
   const [campaignFilter, setCampaignFilter] = useState('all')
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
+  const [deleteIds, setDeleteIds] = useState<string[]>([])
   const [deleting, setDeleting] = useState(false)
   const confirmation = useRef<HTMLDialogElement>(null)
 
@@ -85,18 +86,24 @@ function FlowchartGallery() {
     }
   }
 
-  async function deleteSelected() {
-    if (!selected.length || deleting) return
+  function confirmDelete(ids: string[]) {
+    setDeleteIds(ids)
+    setDeleteError('')
+    confirmation.current?.showModal()
+  }
+
+  async function deleteConfirmed() {
+    if (!deleteIds.length || deleting) return
     setDeleting(true)
     setDeleteError('')
     try {
       const response = await fetch('/api/flowcharts/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: selected }),
+        body: JSON.stringify({ ids: deleteIds }),
       })
       if (!response.ok) throw new Error('Could not delete flowcharts')
-      const remaining = boards?.filter((board) => !selected.includes(board.id)) ?? []
+      const remaining = boards?.filter((board) => !deleteIds.includes(board.id)) ?? []
       setBoards(remaining)
       if (campaignFilter !== 'all' && campaignFilter !== 'standalone' &&
           !remaining.some((board) => board.campaignId === campaignFilter)) setCampaignFilter('all')
@@ -155,11 +162,18 @@ function FlowchartGallery() {
                     <Link to={`/flowcharts/${board.id}`} className="block overflow-hidden rounded-lg border border-card-line bg-black/30 transition-colors hover:border-gold-light">
                       <BoardPreview board={board} />
                     </Link>
-                    <button type="button" className={combatButton + ' absolute top-2 right-2 bg-night'}
-                      aria-label={`Duplicate ${board.name}`} disabled={duplicating !== null}
-                      onClick={() => void duplicate(board.id)}>
-                      <Copy size={15} aria-hidden="true" />{duplicating === board.id ? 'Copying…' : 'Duplicate'}
-                    </button>
+                    <div className="absolute top-2 right-2 flex gap-1">
+                      <button type="button" className={combatButton + ' bg-night'}
+                        title="Duplicate" aria-label={`Duplicate ${board.name}`} disabled={duplicating !== null}
+                        aria-busy={duplicating === board.id} onClick={() => void duplicate(board.id)}>
+                        <Copy size={16} aria-hidden="true" />
+                      </button>
+                      <button type="button" className={combatButton + ' bg-night text-red-200'}
+                        title="Delete" aria-label={`Delete ${board.name}`} disabled={duplicating !== null}
+                        onClick={() => confirmDelete([board.id])}>
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
                   </>
                 )}
               </li>
@@ -174,10 +188,7 @@ function FlowchartGallery() {
             {selecting ? 'Cancel selection' : 'Select'}
           </button>
           {selecting && (
-            <button type="button" className={combatButton} disabled={!selected.length} onClick={() => {
-              setDeleteError('')
-              confirmation.current?.showModal()
-            }}><Trash2 size={16} aria-hidden="true" />Delete selected ({selected.length})</button>
+            <button type="button" className={combatButton} disabled={!selected.length} onClick={() => confirmDelete(selected)}><Trash2 size={16} aria-hidden="true" />Delete selected ({selected.length})</button>
           )}
           <label className="ml-auto flex w-full items-center gap-2 text-muted sm:w-auto">
             <Search size={16} aria-hidden="true" />
@@ -189,11 +200,13 @@ function FlowchartGallery() {
       </section>
       <dialog ref={confirmation} aria-labelledby="delete-flowcharts-title" onCancel={(event) => { if (deleting) event.preventDefault() }}
         className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-card-line bg-night p-5 text-ivory backdrop:bg-black/65">
-        <h2 id="delete-flowcharts-title" className="font-display text-3xl font-semibold">Delete {selected.length} {selected.length === 1 ? 'flowchart' : 'flowcharts'}?</h2>
+        <h2 id="delete-flowcharts-title" className="font-display text-3xl font-semibold">{deleteIds.length === 1
+          ? `Delete ${boards?.find((board) => board.id === deleteIds[0])?.name ?? 'this flowchart'}?`
+          : `Delete ${deleteIds.length} flowcharts?`}</h2>
         {deleteError && <p role="alert" className="mt-2 text-red-200">{deleteError}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className={combatButton} disabled={deleting} onClick={() => confirmation.current?.close()}>Keep flowcharts</button>
-          <button type="button" className={combatButton + ' text-red-200'} disabled={deleting} onClick={() => void deleteSelected()}>
+          <button type="button" className={combatButton + ' text-red-200'} disabled={deleting} onClick={() => void deleteConfirmed()}>
             {deleting ? 'Deleting…' : 'Delete'}
           </button>
         </div>
