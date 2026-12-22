@@ -1,8 +1,8 @@
-import { ArrowLeft, GitFork, Plus, Search, SquareCheck, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Copy, GitFork, Plus, Search, SquareCheck, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useOutletContext } from 'react-router'
+import { Link, Navigate, useNavigate, useOutletContext } from 'react-router'
 import { combatButton, combatInput } from '../features/encounters/combatStyles'
-import type { Flowchart } from '../features/flowcharts/flowcharts'
+import type { Flowchart, FlowchartDetail } from '../features/flowcharts/flowcharts'
 import type { SessionContext } from '../layouts/AppLayout'
 
 export function FlowchartsPage() {
@@ -11,9 +11,12 @@ export function FlowchartsPage() {
 }
 
 function FlowchartGallery() {
+  const navigate = useNavigate()
   const [boards, setBoards] = useState<Flowchart[] | null>(null)
   const [error, setError] = useState('')
   const [deleteError, setDeleteError] = useState('')
+  const [duplicateError, setDuplicateError] = useState('')
+  const [duplicating, setDuplicating] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('updated')
   const [campaignFilter, setCampaignFilter] = useState('all')
@@ -51,6 +54,35 @@ function FlowchartGallery() {
 
   function toggle(id: string) {
     setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
+  }
+
+  async function duplicate(boardId: string) {
+    if (duplicating) return
+    setDuplicating(boardId)
+    setDuplicateError('')
+    try {
+      const original = await fetch(`/api/flowcharts/${encodeURIComponent(boardId)}`)
+      if (!original.ok) throw new Error('Could not load the flowchart')
+      const { board, scene }: FlowchartDetail = await original.json()
+      const suffix = ' (copy)'
+      const response = await fetch('/api/flowcharts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: board.name.slice(0, 100 - suffix.length).trimEnd() + suffix,
+          campaignId: board.campaignId,
+          scene,
+          thumbnail: board.thumbnail,
+        }),
+      })
+      if (!response.ok) throw new Error('Could not duplicate the flowchart')
+      const copy: FlowchartDetail = await response.json()
+      navigate(`/flowcharts/${encodeURIComponent(copy.board.id)}`)
+    } catch {
+      setDuplicateError('Couldn’t duplicate the flowchart. Try again.')
+    } finally {
+      setDuplicating(null)
+    }
   }
 
   async function deleteSelected() {
@@ -106,6 +138,7 @@ function FlowchartGallery() {
         <div className="flex-1 px-5 py-6 sm:px-8">
           {!boards && !error && <p role="status" className="text-muted">Loading flowcharts…</p>}
           {error && <p role="alert" className="text-red-200">{error}</p>}
+          {duplicateError && <p role="alert" className="mb-3 text-red-200">{duplicateError}</p>}
           {boards?.length === 0 && <p className="text-muted">Your saved flowcharts will appear here. Choose Add New to start a board.</p>}
           {Boolean(boards?.length) && visible?.length === 0 && <p className="text-muted">No matching flowcharts.</p>}
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -118,9 +151,16 @@ function FlowchartGallery() {
                     <span aria-hidden="true" className="absolute top-2 right-2 rounded border border-card-line bg-night px-2 py-1 text-gold-light">{selected.includes(board.id) ? '✓' : '○'}</span>
                   </button>
                 ) : (
-                  <Link to={`/flowcharts/${board.id}`} className="block overflow-hidden rounded-lg border border-card-line bg-black/30 transition-colors hover:border-gold-light">
-                    <BoardPreview board={board} />
-                  </Link>
+                  <>
+                    <Link to={`/flowcharts/${board.id}`} className="block overflow-hidden rounded-lg border border-card-line bg-black/30 transition-colors hover:border-gold-light">
+                      <BoardPreview board={board} />
+                    </Link>
+                    <button type="button" className={combatButton + ' absolute top-2 right-2 bg-night'}
+                      aria-label={`Duplicate ${board.name}`} disabled={duplicating !== null}
+                      onClick={() => void duplicate(board.id)}>
+                      <Copy size={15} aria-hidden="true" />{duplicating === board.id ? 'Copying…' : 'Duplicate'}
+                    </button>
+                  </>
                 )}
               </li>
             ))}
@@ -128,7 +168,7 @@ function FlowchartGallery() {
         </div>
         <footer className="flex flex-wrap items-center gap-3 border-t border-card-line bg-night px-5 py-4 sm:px-8">
           <Link to="/flowcharts/new" className={combatButton + ' border-gold-light text-gold-light'}><Plus size={16} aria-hidden="true" />Add New</Link>
-          <button type="button" className={combatButton} aria-pressed={selecting} disabled={!boards?.length}
+          <button type="button" className={combatButton} aria-pressed={selecting} disabled={!boards?.length || duplicating !== null}
             onClick={() => { setSelecting(!selecting); setSelected([]) }}>
             {selecting ? <X size={16} aria-hidden="true" /> : <SquareCheck size={16} aria-hidden="true" />}
             {selecting ? 'Cancel selection' : 'Select'}
