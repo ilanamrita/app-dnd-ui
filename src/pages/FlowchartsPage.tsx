@@ -16,6 +16,7 @@ function FlowchartGallery() {
   const [deleteError, setDeleteError] = useState('')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('updated')
+  const [campaignFilter, setCampaignFilter] = useState('all')
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
   const [deleting, setDeleting] = useState(false)
@@ -33,7 +34,16 @@ function FlowchartGallery() {
     return () => controller.abort()
   }, [])
 
-  const visible = boards?.filter((board) => board.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const campaignNames = new Map<string, string>()
+  for (const board of boards ?? []) {
+    if (board.campaignId && board.campaignName) campaignNames.set(board.campaignId, board.campaignName)
+  }
+  const campaigns = [...campaignNames].sort(([, a], [, b]) => a.localeCompare(b))
+  const search = query.trim().toLowerCase()
+  const visible = boards?.filter((board) => {
+    const matchesCampaign = campaignFilter === 'all' || (board.campaignId ?? 'standalone') === campaignFilter
+    return matchesCampaign && board.name.toLowerCase().includes(search)
+  })
     .sort((a, b) => {
       if (sort === 'name') return a.name.localeCompare(b.name)
       return sort === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt
@@ -54,7 +64,10 @@ function FlowchartGallery() {
         body: JSON.stringify({ ids: selected }),
       })
       if (!response.ok) throw new Error('Could not delete flowcharts')
-      setBoards((current) => current?.filter((board) => !selected.includes(board.id)) ?? null)
+      const remaining = boards?.filter((board) => !selected.includes(board.id)) ?? []
+      setBoards(remaining)
+      if (campaignFilter !== 'all' && campaignFilter !== 'standalone' &&
+          !remaining.some((board) => board.campaignId === campaignFilter)) setCampaignFilter('all')
       setSelected([])
       setSelecting(false)
       confirmation.current?.close()
@@ -72,13 +85,23 @@ function FlowchartGallery() {
       <section className="mt-5 flex min-h-[65dvh] flex-col rounded-xl border border-card-line bg-night/95 shadow-2xl">
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-card-line px-5 py-5 sm:px-8">
           <h1 className="font-display text-5xl font-semibold text-ivory sm:text-6xl">My Charts</h1>
-          <label className="flex items-center gap-2 text-sm text-muted">Sort
-            <select aria-label="Sort" className={combatInput} value={sort} onChange={(event) => setSort(event.target.value)}>
-              <option value="updated">Recently edited</option>
-              <option value="name">Alphabetical</option>
-              <option value="created">Date created</option>
-            </select>
-          </label>
+          <div className="flex flex-wrap gap-3">
+            <label className="flex items-center gap-2 text-sm text-muted">Filter
+              <select aria-label="Filter charts by campaign" className={combatInput + ' max-w-52'} value={campaignFilter}
+                onChange={(event) => { setCampaignFilter(event.target.value); setSelected([]) }}>
+                <option value="all">All charts</option>
+                <option value="standalone">Standalone</option>
+                {campaigns.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted">Sort
+              <select aria-label="Sort" className={combatInput} value={sort} onChange={(event) => setSort(event.target.value)}>
+                <option value="updated">Recently edited</option>
+                <option value="name">Alphabetical</option>
+                <option value="created">Date created</option>
+              </select>
+            </label>
+          </div>
         </header>
         <div className="flex-1 px-5 py-6 sm:px-8">
           {!boards && !error && <p role="status" className="text-muted">Loading flowcharts…</p>}
