@@ -1,0 +1,156 @@
+import { ArrowLeft, GitFork, Plus, Search, SquareCheck, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useOutletContext } from 'react-router'
+import { combatButton, combatInput } from '../features/encounters/combatStyles'
+import type { Flowchart } from '../features/flowcharts/flowcharts'
+import type { SessionContext } from '../layouts/AppLayout'
+
+export function FlowchartsPage() {
+  const { profile } = useOutletContext<SessionContext>()
+  return profile?.userType === 'dm' ? <FlowchartGallery /> : <Navigate to="/dashboard" replace />
+}
+
+function FlowchartGallery() {
+  const [boards, setBoards] = useState<Flowchart[] | null>(null)
+  const [error, setError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState('updated')
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<string[]>([])
+  const [deleting, setDeleting] = useState(false)
+  const confirmation = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/flowcharts', { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error('Could not load flowcharts')
+        return response.json()
+      })
+      .then((result: Flowchart[]) => { if (!controller.signal.aborted) setBoards(result) })
+      .catch(() => { if (!controller.signal.aborted) setError('Couldn’t load your flowcharts. Refresh to try again.') })
+    return () => controller.abort()
+  }, [])
+
+  const visible = boards?.filter((board) => board.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => {
+      if (sort === 'name') return a.name.localeCompare(b.name)
+      return sort === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt
+    })
+
+  function toggle(id: string) {
+    setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
+  }
+
+  async function deleteSelected() {
+    if (!selected.length || deleting) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const response = await fetch('/api/flowcharts/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selected }),
+      })
+      if (!response.ok) throw new Error('Could not delete flowcharts')
+      setBoards((current) => current?.filter((board) => !selected.includes(board.id)) ?? null)
+      setSelected([])
+      setSelecting(false)
+      confirmation.current?.close()
+    } catch {
+      setDeleteError('Couldn’t delete those flowcharts. Try again.')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[76rem] px-4 py-7 sm:px-10 sm:py-10">
+      <title>My Charts | Tales at the Table</title>
+      <Link className={combatButton} to="/dashboard"><ArrowLeft size={16} aria-hidden="true" />Back to dashboard</Link>
+      <section className="mt-5 flex min-h-[65dvh] flex-col rounded-xl border border-card-line bg-night/95 shadow-2xl">
+        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-card-line px-5 py-5 sm:px-8">
+          <h1 className="font-display text-5xl font-semibold text-ivory sm:text-6xl">My Charts</h1>
+          <label className="flex items-center gap-2 text-sm text-muted">Sort
+            <select aria-label="Sort" className={combatInput} value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="updated">Recently edited</option>
+              <option value="name">Alphabetical</option>
+              <option value="created">Date created</option>
+            </select>
+          </label>
+        </header>
+        <div className="flex-1 px-5 py-6 sm:px-8">
+          {!boards && !error && <p role="status" className="text-muted">Loading flowcharts…</p>}
+          {error && <p role="alert" className="text-red-200">{error}</p>}
+          {boards?.length === 0 && <p className="text-muted">Your saved flowcharts will appear here. Choose Add New to start a board.</p>}
+          {Boolean(boards?.length) && visible?.length === 0 && <p className="text-muted">No matching flowcharts.</p>}
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {visible?.map((board) => (
+              <li key={board.id} className="relative min-w-0">
+                {selecting ? (
+                  <button type="button" aria-pressed={selected.includes(board.id)} onClick={() => toggle(board.id)}
+                    className="block w-full overflow-hidden rounded-lg border border-card-line bg-black/30 text-left aria-pressed:border-gold-light">
+                    <BoardPreview board={board} />
+                    <span aria-hidden="true" className="absolute top-2 right-2 rounded border border-card-line bg-night px-2 py-1 text-gold-light">{selected.includes(board.id) ? '✓' : '○'}</span>
+                  </button>
+                ) : (
+                  <Link to={`/flowcharts/${board.id}`} className="block overflow-hidden rounded-lg border border-card-line bg-black/30 transition-colors hover:border-gold-light">
+                    <BoardPreview board={board} />
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <footer className="flex flex-wrap items-center gap-3 border-t border-card-line bg-night px-5 py-4 sm:px-8">
+          <Link to="/flowcharts/new" className={combatButton + ' border-gold-light text-gold-light'}><Plus size={16} aria-hidden="true" />Add New</Link>
+          <button type="button" className={combatButton} aria-pressed={selecting} disabled={!boards?.length}
+            onClick={() => { setSelecting(!selecting); setSelected([]) }}>
+            {selecting ? <X size={16} aria-hidden="true" /> : <SquareCheck size={16} aria-hidden="true" />}
+            {selecting ? 'Cancel selection' : 'Select'}
+          </button>
+          {selecting && (
+            <button type="button" className={combatButton} disabled={!selected.length} onClick={() => {
+              setDeleteError('')
+              confirmation.current?.showModal()
+            }}><Trash2 size={16} aria-hidden="true" />Delete selected ({selected.length})</button>
+          )}
+          <label className="ml-auto flex w-full items-center gap-2 text-muted sm:w-auto">
+            <Search size={16} aria-hidden="true" />
+            <span className="sr-only">Search flowcharts by name</span>
+            <input type="search" placeholder="Search by name" className={combatInput + ' w-full'} value={query}
+              onChange={(event) => setQuery(event.target.value)} />
+          </label>
+        </footer>
+      </section>
+      <dialog ref={confirmation} aria-labelledby="delete-flowcharts-title" onCancel={(event) => { if (deleting) event.preventDefault() }}
+        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-card-line bg-night p-5 text-ivory backdrop:bg-black/65">
+        <h2 id="delete-flowcharts-title" className="font-display text-3xl font-semibold">Delete {selected.length} {selected.length === 1 ? 'flowchart' : 'flowcharts'}?</h2>
+        {deleteError && <p role="alert" className="mt-2 text-red-200">{deleteError}</p>}
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" className={combatButton} disabled={deleting} onClick={() => confirmation.current?.close()}>Keep flowcharts</button>
+          <button type="button" className={combatButton + ' text-red-200'} disabled={deleting} onClick={() => void deleteSelected()}>
+            {deleting ? 'Deleting…' : 'Delete'}
+          </button>
+        </div>
+      </dialog>
+    </div>
+  )
+}
+
+function BoardPreview({ board }: { board: Flowchart }) {
+  return (
+    <>
+      <span className="grid aspect-video place-items-center bg-black/25">
+        {board.thumbnail
+          ? <img src={board.thumbnail} alt="" loading="lazy" className="size-full object-contain" />
+          : <GitFork size={28} className="text-gold/60" aria-hidden="true" />}
+      </span>
+      <span className="block p-3">
+        <span className="block break-words font-semibold text-ivory">{board.name}</span>
+        <span className="block break-words text-xs text-muted">{board.campaignName ?? 'Standalone'}</span>
+      </span>
+    </>
+  )
+}
