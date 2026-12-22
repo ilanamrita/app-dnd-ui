@@ -142,14 +142,14 @@ function FlowchartGallery() {
 function BoardPreview({ board }: { board: Flowchart }) {
   return (
     <>
-      <span className="grid aspect-video place-items-center bg-black/25">
+      <span className="relative grid aspect-video w-full place-items-center overflow-hidden bg-black/25">
         {board.thumbnail
-          ? <img src={board.thumbnail} alt="" loading="lazy" className="size-full object-contain" />
+          ? <img src={board.thumbnail} alt="" loading="lazy" className="absolute inset-0 size-full object-contain" />
           : <GitFork size={28} className="text-gold/60" aria-hidden="true" />}
       </span>
       <span className="block p-3">
-        <span className="block break-words font-semibold text-ivory">{board.name}</span>
-        <span className="block break-words text-xs text-muted">{board.campaignName ?? 'Standalone'}</span>
+        <span className="block truncate font-semibold text-ivory" title={board.name}>{board.name}</span>
+        <span className="block truncate text-xs text-muted" title={board.campaignName ?? undefined}>{board.campaignName ?? 'Standalone'}</span>
       </span>
     </>
   )
